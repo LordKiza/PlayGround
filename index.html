@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <title>IRON TIDE</title>
+  <style>
+    :root { --ink:#07111a; --sea:#0b6178; --cyan:#7dd7dc; --white:#eef7f4; --red:#ff664e; --gold:#f6c96b; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html,body { width:100%; height:100%; margin:0; overflow:hidden; background:#061019; font-family:"Arial Narrow",Impact,system-ui,sans-serif; color:var(--white); }
+    canvas { position:fixed; inset:0; width:100%; height:100%; touch-action:none; }
+    #hud { position:fixed; inset:0; pointer-events:none; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+    .topbar { position:absolute; left:0; right:0; top:0; height:72px; display:flex; align-items:flex-start; justify-content:center; background:linear-gradient(180deg,rgba(3,12,18,.72),transparent); }
+    .brand { position:absolute; left:24px; top:18px; font-size:23px; letter-spacing:3px; font-weight:900; text-shadow:0 2px 8px #000; }
+    .brand b { color:#8fcbd0; }
+    #alive { margin-top:14px; text-align:center; font-family:system-ui,sans-serif; }
+    #alive strong { display:block; font-size:26px; line-height:28px; }
+    #alive span { color:#adc2c4; font-size:11px; letter-spacing:2px; }
+    .zone { position:absolute; left:50%; bottom:26px; transform:translateX(-50%); min-width:170px; padding:8px 16px; text-align:center; background:rgba(7,18,24,.72); border:1px solid rgba(156,213,215,.25); border-radius:4px; font-family:system-ui,sans-serif; }
+    .zone small { display:block; color:#9fb3b5; letter-spacing:2px; font-size:9px; }
+    .zone strong { color:#e9f4ef; font-size:13px; }
+    .left-panel { position:absolute; left:24px; bottom:28px; width:210px; }
+    .health { height:12px; border:2px solid rgba(215,235,232,.8); background:rgba(0,0,0,.45); transform:skewX(-12deg); }
+    #healthFill { height:100%; width:100%; background:#e9f0e8; transition:width .15s; }
+    .health-label { display:flex; justify-content:space-between; margin-top:5px; font-family:system-ui,sans-serif; font-size:10px; letter-spacing:1px; color:#bdd0d0; }
+    .right-panel { position:absolute; right:24px; bottom:28px; display:flex; gap:12px; align-items:flex-end; }
+    .ammo { width:62px; text-align:center; }
+    .ammo-ring { width:58px; height:58px; border:2px solid rgba(220,239,237,.8); border-radius:50%; display:grid; place-items:center; background:rgba(5,20,27,.5); font-size:21px; }
+    .ammo small { display:block; margin-top:5px; color:#b1c8c7; letter-spacing:1px; }
+    #crosshair { position:absolute; left:50%; top:50%; width:22px; height:22px; transform:translate(-50%,-50%); }
+    #crosshair:before,#crosshair:after { content:""; position:absolute; background:rgba(225,245,239,.9); box-shadow:0 0 3px #000; }
+    #crosshair:before { width:22px; height:2px; left:0; top:10px; }
+    #crosshair:after { height:22px; width:2px; left:10px; top:0; }
+    #crosshair i { position:absolute; inset:7px; border:1px solid #fff; border-radius:50%; }
+    #toast { position:absolute; left:50%; top:25%; transform:translate(-50%,-50%); text-align:center; opacity:0; transition:.25s; font-size:34px; font-weight:900; letter-spacing:6px; text-shadow:0 3px 12px #000; }
+    #toast.show { opacity:1; }
+    #minimap { position:absolute; right:24px; top:90px; width:150px; height:150px; border:1px solid rgba(193,224,222,.35); border-radius:50%; background:rgba(5,25,31,.62); overflow:hidden; }
+    #minimap canvas { position:absolute; inset:0; width:100%; height:100%; }
+    #controls { position:absolute; left:20px; bottom:105px; display:none; gap:10px; }
+    #joystick { position:absolute; left:28px; bottom:90px; width:120px; height:120px; border:1px solid rgba(255,255,255,.18); border-radius:50%; background:rgba(4,18,24,.24); display:none; touch-action:none; }
+    #stick { position:absolute; left:40px; top:40px; width:40px; height:40px; border-radius:50%; background:rgba(220,240,235,.35); border:1px solid rgba(255,255,255,.4); }
+    #fire { position:absolute; right:30px; bottom:110px; width:82px; height:82px; border-radius:50%; border:2px solid rgba(255,255,255,.55); background:rgba(170,53,42,.38); color:white; font-size:13px; font-weight:900; letter-spacing:1px; display:none; touch-action:none; }
+    #menu { position:fixed; inset:0; z-index:5; display:grid; place-items:center; background:radial-gradient(circle at 50% 43%,rgba(35,99,110,.42),rgba(3,10,15,.94) 70%),linear-gradient(135deg,#09232d,#061015); }
+    .menuCard { width:min(520px,calc(100% - 40px)); text-align:center; }
+    .eyebrow { color:#91bdbe; letter-spacing:7px; font-size:11px; }
+    h1 { margin:8px 0 2px; font-size:clamp(58px,12vw,98px); line-height:.82; letter-spacing:-3px; text-shadow:0 8px 24px #000; }
+    h1 span { display:block; font-size:.42em; letter-spacing:13px; color:#a5cbca; margin-top:14px; }
+    .status { margin:24px auto 20px; color:#c3d4d2; font-family:system-ui,sans-serif; font-size:12px; }
+    #deploy { width:min(280px,80vw); height:54px; border:0; clip-path:polygon(5% 0,95% 0,100% 50%,95% 100%,5% 100%,0 50%); background:#dce9e5; color:#09202a; font:900 16px Impact,system-ui; letter-spacing:3px; cursor:pointer; }
+    #deploy:hover { background:#fff; }
+    .keys { margin-top:18px; color:#718c8e; font-family:system-ui,sans-serif; font-size:10px; letter-spacing:1px; }
+    @media (pointer:coarse), (max-width:900px) { #joystick,#fire { display:block; } .left-panel { bottom:24px; left:155px; width:130px; } .right-panel { display:none; } #minimap { width:112px; height:112px; right:12px; top:62px; } .brand { left:12px; top:12px; font-size:17px; } .topbar { height:48px; } #alive { margin-top:8px; } #alive strong { font-size:20px; } .zone { bottom:12px; } }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div class="topbar"><div class="brand"><b>IRON</b> TIDE</div><div id="alive"><strong>24</strong><span>SHIPS ALIVE</span></div></div>
+    <div id="crosshair"><i></i></div>
+    <div id="minimap"><canvas id="map" width="150" height="150"></canvas></div>
+    <div class="left-panel"><div class="health"><div id="healthFill"></div></div><div class="health-label"><span>HULL</span><span id="hpText">100%</span></div></div>
+    <div class="zone"><small>SAFE ZONE</small><strong id="zoneText">STABLE · 1:28</strong></div>
+    <div class="right-panel"><div class="ammo"><div class="ammo-ring" id="ammo">6</div><small>HE SHELL</small></div></div>
+    <div id="toast">HOSTILES DETECTED</div>
+  </div>
+  <div id="joystick"><div id="stick"></div></div>
+  <button id="fire">FIRE</button>
+  <div id="menu">
+    <div class="menuCard"><div class="eyebrow">NORTH ATLANTIC // 0600</div><h1>IRON<span>TIDE</span></h1><div class="status">NAVAL BATTLE ROYAL · SOLO DEPLOYMENT</div><button id="deploy">DEPLOY</button><div class="keys">WASD / ARROWS · MOUSE AIM · CLICK FIRE · SHIFT BOOST</div></div>
+  </div>
+<script>
+const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
+const map=document.getElementById('map'), mctx=map.getContext('2d');
+let W,H,DPR,game=false,over=false,last=0;
+const keys={}, mouse={x:0,y:0,down:false};
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const WORLD=1800, player={x:900,y:900,a:0,vx:0,vy:0,hp:100,ammo:6,reload:0,fire:0,boost:100,alive:true};
+let enemies=[],islands=[],buoys=[],zone={x:900,y:900,r:780,t:88};
+function rand(a,b){return a+Math.random()*(b-a)}
+function init(){enemies=[];islands=[];buoys=[];for(let i=0;i<24;i++){let x,y;do{x=rand(100,WORLD-100);y=rand(100,WORLD-100)}while(Math.hypot(x-900,y-900)<260);enemies.push({x,y,a:rand(0,7),vx:0,vy:0,hp:rand(55,100),fire:rand(1,4),reload:rand(.5,2),turn:rand(-1,1),hit:0,name:i===0?'Viper':'Raptor '+(i+1)})}
+for(let i=0;i<14;i++) islands.push({x:rand(130,WORLD-130),y:rand(130,WORLD-130),rx:rand(45,110),ry:rand(25,65),a:rand(0,6)});
+for(let i=0;i<24;i++)buoys.push({x:rand(0,WORLD),y:rand(0,WORLD)});Object.assign(player,{x:900,y:900,a:0,vx:0,vy:0,hp:100,ammo:6,reload:0,fire:0,boost:100,alive:true});zone={x:900,y:900,r:780,t:88};over=false}
+init();
+const bullets=[]; const particles=[];
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});canvas.addEventListener('mousedown',()=>mouse.down=true);addEventListener('mouseup',()=>mouse.down=false);canvas.addEventListener('contextmenu',e=>e.preventDefault());
+function shoot(ship,isEnemy=false){if(!isEnemy&&ship.reload>0)return;if(isEnemy&&ship.reload>0)return; if(!isEnemy&&ship.ammo<=0)return;let spread=isEnemy?.08:.015;let a=ship.a+rand(-spread,spread);bullets.push({x:ship.x+Math.cos(a)*25,y:ship.y+Math.sin(a)*25,vx:Math.cos(a)*520,vy:Math.sin(a)*520,life:2.1,enemy:isEnemy,from:ship});if(!isEnemy){ship.ammo--;ship.reload=.65}else ship.reload=rand(1.5,3)}
+function damage(s,amount){s.hp-=amount;s.hit=.15;if(s.hp<=0)s.alive=false}
+function islandHit(x,y,r=14){for(const q of islands)if((x-q.x)*(x-q.x)/(q.rx*q.rx)+(y-q.y)*(y-q.y)/(q.ry*q.ry)<1)return true;return false}
+function update(dt){if(!game||over)return;zone.t-=dt;if(zone.t<=0){zone.t=20;zone.r=Math.max(260,zone.r-70)}let a=0,th=0,turn=0; if(keys.a||keys.arrowleft)turn-=1;if(keys.d||keys.arrowright)turn+=1;if(keys.w||keys.arrowup)th=1;if(keys.s||keys.arrowdown)th=-.55;if(touchActive){th=touchMove.y;turn=touchMove.x}
+player.a+=turn*dt*2.15;let boost=(keys.shift||keys.shiftleft)&&player.boost>0&&th>0;if(boost){player.boost-=dt*26;th=1.35}else player.boost=Math.min(100,player.boost+dt*10);let ax=Math.cos(player.a)*55*th,ay=Math.sin(player.a)*55*th;player.vx+=(ax-player.vx*.04)*dt*3;player.vy+=(ay-player.vy*.04)*dt*3;player.x+=player.vx*dt*4;player.y+=player.vy*dt*4;player.x=Math.max(30,Math.min(WORLD-30,player.x));player.y=Math.max(30,Math.min(WORLD-30,player.y));if(islandHit(player.x,player.y,18)){player.x-=player.vx*dt*4;player.y-=player.vy*dt*4;player.vx*=-.25;player.vy*=-.25}
+player.reload=Math.max(0,player.reload-dt);if(player.reload===0&&player.ammo<6&&Math.floor((88-zone.t)%1)===0){}if(player.reload===0&&player.ammo<6){};if(player.fire>0)player.fire-=dt;
+if(mouse.down||fireTouch){let sx=W/2,sy=H/2; // aiming is toward world position under mouse
+  let dx=mouse.x-W/2,dy=mouse.y-H/2;if(touchFire){dx=Math.cos(player.a)*10;dy=Math.sin(player.a)*10}player.a=Math.atan2(dy,dx);shoot(player,false)}
+if(player.ammo<6&&player.reload<=0){player.reload=.95;player.ammo++}
+for(const e of enemies){if(!e.alive)continue;e.reload-=dt;e.hit=Math.max(0,e.hit-dt);let dx=player.x-e.x,dy=player.y-e.y,dist=Math.hypot(dx,dy);let desired=Math.atan2(dy,dx);let diff=((desired-e.a+Math.PI*3)%(Math.PI*2))-Math.PI;if(dist>260)e.a+=Math.max(-1,Math.min(1,diff))*dt*.9;else e.a+=Math.max(-1,Math.min(1,diff))*dt*.35; let sp=dist>280?18:dist<180?-7:0;e.vx+=((Math.cos(e.a)*sp)-e.vx)*dt;e.vy+=((Math.sin(e.a)*sp)-e.vy)*dt;e.x+=e.vx*dt;e.y+=e.vy*dt;if(islandHit(e.x,e.y,20)){e.x-=e.vx*dt;e.y-=e.vy*dt;e.a+=Math.PI*.7}if(dist<520&&e.reload<=0&&Math.abs(diff)<.2)shoot(e,true);if(Math.hypot(e.x-zone.x,e.y-zone.y)>zone.r)damage(e,dt*3)}
+for(let i=bullets.length-1;i>=0;i--){let b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(islandHit(b.x,b.y,3)||b.life<=0){bullets.splice(i,1);continue}if(b.enemy){if(Math.hypot(b.x-player.x,b.y-player.y)<20){damage(player,8);bullets.splice(i,1)}}else{for(const e of enemies)if(e.alive&&Math.hypot(b.x-e.x,b.y-e.y)<22){damage(e,26);bullets.splice(i,1);break}}}
+for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
+for(const e of enemies)if(!e.alive&&e.hp<=0){e.hp=-1;for(let i=0;i<12;i++)particles.push({x:e.x,y:e.y,vx:rand(-60,60),vy:rand(-60,60),life:rand(.4,1),r:rand(3,8)})}
+if(Math.hypot(player.x-zone.x,player.y-zone.y)>zone.r)damage(player,dt*5);
+let alive=1+enemies.filter(e=>e.alive).length;if(alive!==Number(document.querySelector('#alive strong').textContent))document.querySelector('#alive strong').textContent=alive;
+document.getElementById('healthFill').style.width=Math.max(0,player.hp)+'%';document.getElementById('hpText').textContent=Math.ceil(Math.max(0,player.hp))+'%';document.getElementById('ammo').textContent=player.ammo;let secs=Math.ceil(zone.t);document.getElementById('zoneText').textContent=`STABLE · ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;if(player.hp<=0&&!over){over=true;showEnd(false)}if(enemies.every(e=>!e.alive)&&!over){over=true;showEnd(true)}}
+function showEnd(win){let t=document.getElementById('toast');t.textContent=win?'VICTORY':'VESSEL LOST';t.classList.add('show');setTimeout(()=>{document.getElementById('menu').style.display='grid';document.querySelector('.eyebrow').textContent=win?'MISSION COMPLETE':'FLEET STATUS';document.querySelector('.status').textContent=win?'YOU CONTROL THE NORTH ATLANTIC':'THE TIDE CLAIMS ANOTHER';document.getElementById('deploy').textContent='SAIL AGAIN'},800)}
+function draw(){ctx.clearRect(0,0,W,H);let camx=player.x-W/2,camy=player.y-H/2; // ocean
+ctx.fillStyle='#0b5a70';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(-camx,-camy);
+for(let y=-100;y<WORLD;y+=80){for(let x=-100;x<WORLD;x+=80){let n=Math.sin(x*.013+y*.021)*5;ctx.strokeStyle='rgba(155,220,218,'+(.09+Math.abs(n)/100)+')';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y+n);ctx.quadraticCurveTo(x+30,y+n+9,x+62,y+n);ctx.stroke()}}
+// safe zone
+ctx.strokeStyle='rgba(210,238,232,.42)';ctx.lineWidth=3;ctx.beginPath();ctx.arc(zone.x,zone.y,zone.r,0,7);ctx.stroke();ctx.fillStyle='rgba(10,45,62,.15)';ctx.beginPath();ctx.arc(zone.x,zone.y,zone.r,0,7);ctx.fill();
+for(const b of buoys){ctx.fillStyle='#d9a85a';ctx.beginPath();ctx.arc(b.x,b.y,3,0,7);ctx.fill();ctx.strokeStyle='rgba(220,235,225,.35)';ctx.beginPath();ctx.arc(b.x,b.y,7,0,7);ctx.stroke()}
+for(const q of islands){ctx.save();ctx.translate(q.x,q.y);ctx.rotate(q.a);ctx.fillStyle='#5d6c65';ctx.beginPath();ctx.ellipse(0,0,q.rx,q.ry,0,0,7);ctx.fill();ctx.fillStyle='#7b8068';ctx.beginPath();ctx.ellipse(-q.rx*.12,-q.ry*.1,q.rx*.72,q.ry*.72,0,0,7);ctx.fill();ctx.fillStyle='#1d3b38';for(let i=-2;i<3;i++){ctx.beginPath();ctx.arc(i*q.rx*.22,rand(-.2,.2)*q.ry,6,0,7);ctx.fill()}ctx.restore()}
+for(const b of bullets){ctx.fillStyle=b.enemy?'#ff9b75':'#fff4a8';ctx.beginPath();ctx.arc(b.x,b.y,3,0,7);ctx.fill()}
+function ship(s,enemy=false){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(s.a);if(s.hit>0)ctx.shadowColor='#ff684e',ctx.shadowBlur=18;ctx.fillStyle=enemy?'#26363a':'#dae4df';ctx.strokeStyle=enemy?'#e4a08c':'#6a888a';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(28,0);ctx.lineTo(12,-9);ctx.lineTo(-20,-11);ctx.lineTo(-28,-6);ctx.lineTo(-28,6);ctx.lineTo(-20,11);ctx.lineTo(12,9);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillStyle=enemy?'#151f22':'#8ba29e';ctx.fillRect(-10,-7,12,14);ctx.fillStyle='#b47d64';ctx.fillRect(-5,-4,5,8);ctx.strokeStyle='#40585a';ctx.beginPath();ctx.moveTo(-2,0);ctx.lineTo(24,0);ctx.stroke();ctx.restore();if(enemy){ctx.fillStyle='rgba(0,0,0,.55)';ctx.fillRect(s.x-18,s.y-20,36,4);ctx.fillStyle='#e48b70';ctx.fillRect(s.x-18,s.y-20,36*Math.max(0,s.hp/100),4)}}
+for(const e of enemies)if(e.alive)ship(e,true);if(player.alive)ship(player,false);
+for(const p of particles){ctx.fillStyle='rgba(255,170,90,'+Math.max(0,p.life)+')';ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill()}
+ctx.restore(); drawMap()}
+function drawMap(){mctx.clearRect(0,0,150,150);mctx.save();mctx.translate(75,75);mctx.fillStyle='rgba(85,145,151,.18)';mctx.beginPath();mctx.arc(0,0,70,0,7);mctx.fill();mctx.strokeStyle='rgba(210,235,230,.4)';mctx.beginPath();mctx.arc(0,0,zone.r/WORLD*70,0,7);mctx.stroke();let sc=70/ZONE_VIS||.07;for(const e of enemies)if(e.alive){let dx=(e.x-player.x)/WORLD*140,dy=(e.y-player.y)/WORLD*140;if(Math.hypot(dx,dy)<68){mctx.fillStyle='#d88974';mctx.beginPath();mctx.arc(dx,dy,2,0,7);mctx.fill()}}mctx.fillStyle='#eff8f4';mctx.beginPath();mctx.moveTo(0,-5);mctx.lineTo(4,5);mctx.lineTo(-4,5);mctx.closePath();mctx.fill();mctx.restore()}
+const ZONE_VIS=1;
+let touchActive=false,touchMove={x:0,y:0},touchFire=false,joyId=null;
+const joy=document.getElementById('joystick'),stick=document.getElementById('stick');joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;touchActive=true;joy.setPointerCapture(e.pointerId);updateJoy(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)updateJoy(e)});joy.addEventListener('pointerup',()=>{joyId=null;touchActive=false;touchMove={x:0,y:0};stick.style.transform='translate(0,0)'});function updateJoy(e){let r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,x=e.clientX-cx,y=e.clientY-cy;let d=Math.hypot(x,y),m=Math.min(d,38);if(d)x=x/d*m,y=y/d*m;stick.style.transform=`translate(${x}px,${y}px)`;touchMove={x:x/38,y:y/38}}
+const fire=document.getElementById('fire');fire.addEventListener('pointerdown',e=>{e.preventDefault();touchFire=true;fireTouch=true});fire.addEventListener('pointerup',()=>{touchFire=false;fireTouch=false});let fireTouch=false;
+document.getElementById('deploy').onclick=()=>{document.getElementById('menu').style.display='none';document.getElementById('toast').classList.remove('show');if(over)init();game=true;last=performance.now();document.querySelector('.eyebrow').textContent='NORTH ATLANTIC // 0600';document.querySelector('.status').textContent='NAVAL BATTLE ROYAL · SOLO DEPLOYMENT';document.getElementById('deploy').textContent='DEPLOY'};
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+</script>
+</body>
+</html>
