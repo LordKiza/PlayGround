@@ -49,6 +49,19 @@
     #deploy { width:min(280px,80vw); height:54px; border:0; clip-path:polygon(5% 0,95% 0,100% 50%,95% 100%,5% 100%,0 50%); background:#dce9e5; color:#09202a; font:900 16px Impact,system-ui; letter-spacing:3px; cursor:pointer; }
     #deploy:hover { background:#fff; }
     .keys { margin-top:18px; color:#718c8e; font-family:system-ui,sans-serif; font-size:10px; letter-spacing:1px; }
+    .classGrid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin:18px auto 14px; width:min(760px,calc(100vw - 28px)); }
+    .shipCard { min-width:0; height:150px; border:1px solid rgba(156,205,205,.22); background:rgba(8,28,35,.72); color:#dce9e5; padding:10px 7px 8px; cursor:pointer; transition:.16s; }
+    .shipCard:hover,.shipCard.selected { transform:translateY(-3px); border-color:#a8d1d0; background:rgba(28,67,73,.88); }
+    .shipIcon { height:50px; display:grid; place-items:center; font-size:34px; filter:drop-shadow(0 5px 5px #000); }
+    .shipCard strong { display:block; font-size:12px; letter-spacing:1px; }
+    .shipCard small { display:block; min-height:30px; margin:5px 0; color:#9bb7b7; font-family:system-ui,sans-serif; font-size:8px; line-height:1.25; }
+    .power { color:#f0c98a; font-size:9px; letter-spacing:.5px; }
+    .menuWide { width:min(800px,calc(100% - 20px)); }
+    #menu h1 { font-size:clamp(48px,9vw,78px); }
+    #ability { position:absolute; right:112px; bottom:28px; width:82px; height:82px; border-radius:50%; border:2px solid rgba(246,201,107,.7); background:rgba(31,67,69,.62); color:#f7d999; font:900 9px system-ui; letter-spacing:.4px; display:none; pointer-events:auto; cursor:pointer; touch-action:none; }
+    #ability.ready { box-shadow:0 0 18px rgba(246,201,107,.35); }
+    @media (pointer:coarse), (max-width:900px) { #ability { display:block; right:116px; bottom:110px; } }
+    @media (max-width:700px) { .classGrid { grid-template-columns:repeat(5,118px); overflow-x:auto; justify-content:flex-start; padding:4px 2px 10px; } .shipCard { height:142px; } #menu h1 { font-size:48px; } }
     @media (pointer:coarse), (max-width:900px) { #joystick,#fire { display:block; } .left-panel { bottom:24px; left:155px; width:130px; } .right-panel { display:none; } #minimap { width:112px; height:112px; right:12px; top:62px; } .brand { left:12px; top:12px; font-size:17px; } .topbar { height:48px; } #alive { margin-top:8px; } #alive strong { font-size:20px; } .zone { bottom:12px; } }
   </style>
 </head>
@@ -65,8 +78,12 @@
   </div>
   <div id="joystick"><div id="stick"></div></div>
   <button id="fire">FIRE</button>
+  <button id="ability">SPECIAL</button>
   <div id="menu">
-    <div class="menuCard"><div class="eyebrow">NORTH ATLANTIC // 0600</div><h1>IRON<span>TIDE</span></h1><div class="status">NAVAL BATTLE ROYAL · SOLO DEPLOYMENT</div><button id="deploy">DEPLOY</button><div class="keys">WASD / ARROWS · MOUSE AIM · CLICK FIRE · SHIFT BOOST</div></div>
+    <div class="menuCard menuWide"><div class="eyebrow">NORTH ATLANTIC // 0600</div><h1>IRON<span>TIDE</span></h1><div class="status">SOLO BATTLE ROYAL · CHOOSE YOUR WARSHIP</div>
+      <div class="classGrid" id="classGrid"></div>
+      <button id="deploy">DEPLOY</button><div class="keys">WASD / ARROWS · MOUSE AIM · CLICK FIRE · SHIFT BOOST · E SPECIAL</div>
+    </div>
   </div>
 <script>
 const canvas=document.getElementById('game'), ctx=canvas.getContext('2d');
@@ -74,32 +91,52 @@ const map=document.getElementById('map'), mctx=map.getContext('2d');
 let W,H,DPR,game=false,over=false,last=0;
 const keys={}, mouse={x:0,y:0,down:false};
 function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
-const WORLD=1800, player={x:900,y:900,a:0,vx:0,vy:0,hp:100,ammo:6,reload:0,fire:0,boost:100,alive:true};
+const WORLD=1800;
+const shipClasses=[
+ {id:'corvette',name:'CORVETTE',icon:'▰',power:'AFTERBURNER',desc:'Fast · light hull · rapid fire',hp:70,speed:1.28,damage:20,ammo:7,reload:.48,special:'burst'},
+ {id:'destroyer',name:'DESTROYER',icon:'◆',power:'TORPEDO',desc:'Balanced · guided shells',hp:100,speed:1,damage:26,ammo:6,reload:.65,special:'torpedo'},
+ {id:'cruiser',name:'CRUISER',icon:'⬟',power:'BARRAGE',desc:'Heavy guns · wide salvo',hp:130,speed:.82,damage:23,ammo:5,reload:.8,special:'barrage'},
+ {id:'battleship',name:'BATTLESHIP',icon:'⬢',power:'ARMOR LOCK',desc:'Maximum armor · siege fire',hp:180,speed:.62,damage:34,ammo:4,reload:1.05,special:'armor'},
+ {id:'stealth',name:'PHANTOM',icon:'◈',power:'CLOAK',desc:'Silent hull · critical shots',hp:85,speed:1.12,damage:38,ammo:5,reload:.72,special:'cloak'}
+];
+let selectedClass=shipClasses[1];
+const player={x:900,y:900,a:0,vx:0,vy:0,hp:selectedClass.hp,maxHp:selectedClass.hp,ammo:selectedClass.ammo,maxAmmo:selectedClass.ammo,reload:0,ammoTimer:0,fire:0,boost:100,alive:true,armor:0,cloak:0,specialCd:0};
 let enemies=[],islands=[],buoys=[],zone={x:900,y:900,r:780,t:88};
 function rand(a,b){return a+Math.random()*(b-a)}
-function init(){enemies=[];islands=[];buoys=[];for(let i=0;i<24;i++){let x,y;do{x=rand(100,WORLD-100);y=rand(100,WORLD-100)}while(Math.hypot(x-900,y-900)<260);enemies.push({x,y,a:rand(0,7),vx:0,vy:0,hp:rand(55,100),fire:rand(1,4),reload:rand(.5,2),turn:rand(-1,1),hit:0,name:i===0?'Viper':'Raptor '+(i+1)})}
+function init(){enemies=[];islands=[];buoys=[];bullets.length=0;particles.length=0;for(let i=0;i<24;i++){let x,y;do{x=rand(100,WORLD-100);y=rand(100,WORLD-100)}while(Math.hypot(x-900,y-900)<260);enemies.push({x,y,a:rand(0,7),vx:0,vy:0,hp:rand(55,100),fire:rand(1,4),reload:rand(.5,2),turn:rand(-1,1),hit:0,alive:true,name:i===0?'Viper':'Raptor '+(i+1)})}
 for(let i=0;i<14;i++) islands.push({x:rand(130,WORLD-130),y:rand(130,WORLD-130),rx:rand(45,110),ry:rand(25,65),a:rand(0,6)});
-for(let i=0;i<24;i++)buoys.push({x:rand(0,WORLD),y:rand(0,WORLD)});Object.assign(player,{x:900,y:900,a:0,vx:0,vy:0,hp:100,ammo:6,reload:0,fire:0,boost:100,alive:true});zone={x:900,y:900,r:780,t:88};over=false}
-init();
+for(let i=0;i<24;i++)buoys.push({x:rand(0,WORLD),y:rand(0,WORLD)});Object.assign(player,{x:900,y:900,a:0,vx:0,vy:0,hp:selectedClass.hp,maxHp:selectedClass.hp,ammo:selectedClass.ammo,maxAmmo:selectedClass.ammo,reload:0,ammoTimer:0,fire:0,boost:100,alive:true,armor:0,cloak:0,specialCd:0});zone={x:900,y:900,r:780,t:88};over=false}
 const bullets=[]; const particles=[];
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')e.preventDefault()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+init();
+const grid=document.getElementById('classGrid');
+shipClasses.forEach((s,i)=>{const card=document.createElement('button');card.type='button';card.className='shipCard'+(i===1?' selected':'');card.innerHTML=`<div class="shipIcon">${s.icon}</div><strong>${s.name}</strong><small>${s.desc}</small><div class="power">${s.power}</div>`;card.onclick=()=>{selectedClass=s;document.querySelectorAll('.shipCard').forEach(c=>c.classList.remove('selected'));card.classList.add('selected')};grid.appendChild(card)});
+
+addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key===' ')e.preventDefault();if(e.key.toLowerCase()==='e')activateSpecial()});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 canvas.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});canvas.addEventListener('mousedown',()=>mouse.down=true);addEventListener('mouseup',()=>mouse.down=false);canvas.addEventListener('contextmenu',e=>e.preventDefault());
-function shoot(ship,isEnemy=false){if(!isEnemy&&ship.reload>0)return;if(isEnemy&&ship.reload>0)return; if(!isEnemy&&ship.ammo<=0)return;let spread=isEnemy?.08:.015;let a=ship.a+rand(-spread,spread);bullets.push({x:ship.x+Math.cos(a)*25,y:ship.y+Math.sin(a)*25,vx:Math.cos(a)*520,vy:Math.sin(a)*520,life:2.1,enemy:isEnemy,from:ship});if(!isEnemy){ship.ammo--;ship.reload=.65}else ship.reload=rand(1.5,3)}
-function damage(s,amount){s.hp-=amount;s.hit=.15;if(s.hp<=0)s.alive=false}
+function shoot(ship,isEnemy=false){if(ship.reload>0||(!isEnemy&&ship.ammo<=0))return;let spread=isEnemy?.08:.015;let a=ship.a+rand(-spread,spread);bullets.push({x:ship.x+Math.cos(a)*25,y:ship.y+Math.sin(a)*25,vx:Math.cos(a)*520,vy:Math.sin(a)*520,life:2.1,enemy:isEnemy,damage:isEnemy?8:selectedClass.damage,from:ship});if(!isEnemy){ship.ammo--;ship.reload=selectedClass.reload;if(ship.ammo<ship.maxAmmo)ship.ammoTimer=Math.max(ship.ammoTimer,1.1)}else ship.reload=rand(1.5,3)}
+function damage(s,amount){if(s===player&&player.armor>0)amount*=.25;if(s===player&&player.cloak>0)amount*=.55;s.hp-=amount;s.hit=.15;if(s.hp<=0)s.alive=false}
+function activateSpecial(){if(!game||over||player.specialCd>0)return;const power=selectedClass.special;player.specialCd=power==='cloak'?12:power==='armor'?15:10;if(power==='burst'){player.boost=100;player.vx+=Math.cos(player.a)*260;player.vy+=Math.sin(player.a)*260;spawnBurst(player.x,player.y)}
+if(power==='torpedo'){for(let i=-1;i<=1;i+=2)bullets.push({x:player.x+Math.cos(player.a+i*.12)*28,y:player.y+Math.sin(player.a+i*.12)*28,vx:Math.cos(player.a+i*.12)*420,vy:Math.sin(player.a+i*.12)*420,life:3,enemy:false,damage:selectedClass.damage*1.5,torpedo:true,from:player})}
+if(power==='barrage'){for(let i=-4;i<=4;i++)bullets.push({x:player.x+Math.cos(player.a+i*.055)*25,y:player.y+Math.sin(player.a+i*.055)*25,vx:Math.cos(player.a+i*.055)*460,vy:Math.sin(player.a+i*.055)*460,life:2,enemy:false,damage:selectedClass.damage*.7,from:player})}
+if(power==='armor')player.armor=6;
+if(power==='cloak')player.cloak=5;
+showToast(selectedClass.power)}
+function spawnBurst(x,y){for(let i=0;i<16;i++)particles.push({x,y,vx:rand(-90,90),vy:rand(-90,90),life:rand(.3,.8),r:rand(2,7)})}
+function showToast(text){let t=document.getElementById('toast');t.textContent=text;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),900)}
 function islandHit(x,y,r=14){for(const q of islands)if((x-q.x)*(x-q.x)/(q.rx*q.rx)+(y-q.y)*(y-q.y)/(q.ry*q.ry)<1)return true;return false}
 function update(dt){if(!game||over)return;zone.t-=dt;if(zone.t<=0){zone.t=20;zone.r=Math.max(260,zone.r-70)}let a=0,th=0,turn=0; if(keys.a||keys.arrowleft)turn-=1;if(keys.d||keys.arrowright)turn+=1;if(keys.w||keys.arrowup)th=1;if(keys.s||keys.arrowdown)th=-.55;if(touchActive){th=touchMove.y;turn=touchMove.x}
-player.a+=turn*dt*2.15;let boost=(keys.shift||keys.shiftleft)&&player.boost>0&&th>0;if(boost){player.boost-=dt*26;th=1.35}else player.boost=Math.min(100,player.boost+dt*10);let ax=Math.cos(player.a)*55*th,ay=Math.sin(player.a)*55*th;player.vx+=(ax-player.vx*.04)*dt*3;player.vy+=(ay-player.vy*.04)*dt*3;player.x+=player.vx*dt*4;player.y+=player.vy*dt*4;player.x=Math.max(30,Math.min(WORLD-30,player.x));player.y=Math.max(30,Math.min(WORLD-30,player.y));if(islandHit(player.x,player.y,18)){player.x-=player.vx*dt*4;player.y-=player.vy*dt*4;player.vx*=-.25;player.vy*=-.25}
-player.reload=Math.max(0,player.reload-dt);if(player.reload===0&&player.ammo<6&&Math.floor((88-zone.t)%1)===0){}if(player.reload===0&&player.ammo<6){};if(player.fire>0)player.fire-=dt;
+player.a+=turn*dt*2.15*selectedClass.speed;let boost=(keys.shift||keys.shiftleft)&&player.boost>0&&th>0;if(boost){player.boost-=dt*26;th=1.35}else player.boost=Math.min(100,player.boost+dt*10);let ax=Math.cos(player.a)*55*th*selectedClass.speed,ay=Math.sin(player.a)*55*th*selectedClass.speed;player.vx+=(ax-player.vx*.04)*dt*3;player.vy+=(ay-player.vy*.04)*dt*3;player.x+=player.vx*dt*4;player.y+=player.vy*dt*4;player.x=Math.max(30,Math.min(WORLD-30,player.x));player.y=Math.max(30,Math.min(WORLD-30,player.y));if(islandHit(player.x,player.y,18)){player.x-=player.vx*dt*4;player.y-=player.vy*dt*4;player.vx*=-.25;player.vy*=-.25}
+player.reload=Math.max(0,player.reload-dt);player.ammoTimer=Math.max(0,player.ammoTimer-dt);player.specialCd=Math.max(0,player.specialCd-dt);player.armor=Math.max(0,player.armor-dt);player.cloak=Math.max(0,player.cloak-dt);if(player.ammoTimer===0&&player.ammo<player.maxAmmo){player.ammo++;player.ammoTimer=1.1}if(player.fire>0)player.fire-=dt;const ability=document.getElementById('ability');ability.textContent=player.specialCd>0?`${Math.ceil(player.specialCd)}s`:selectedClass.power;ability.classList.toggle('ready',player.specialCd<=0);ability.title=player.specialCd>0?'Special recharging':`Activate ${selectedClass.power}`;
 if(mouse.down||fireTouch){let sx=W/2,sy=H/2; // aiming is toward world position under mouse
   let dx=mouse.x-W/2,dy=mouse.y-H/2;if(touchFire){dx=Math.cos(player.a)*10;dy=Math.sin(player.a)*10}player.a=Math.atan2(dy,dx);shoot(player,false)}
-if(player.ammo<6&&player.reload<=0){player.reload=.95;player.ammo++}
-for(const e of enemies){if(!e.alive)continue;e.reload-=dt;e.hit=Math.max(0,e.hit-dt);let dx=player.x-e.x,dy=player.y-e.y,dist=Math.hypot(dx,dy);let desired=Math.atan2(dy,dx);let diff=((desired-e.a+Math.PI*3)%(Math.PI*2))-Math.PI;if(dist>260)e.a+=Math.max(-1,Math.min(1,diff))*dt*.9;else e.a+=Math.max(-1,Math.min(1,diff))*dt*.35; let sp=dist>280?18:dist<180?-7:0;e.vx+=((Math.cos(e.a)*sp)-e.vx)*dt;e.vy+=((Math.sin(e.a)*sp)-e.vy)*dt;e.x+=e.vx*dt;e.y+=e.vy*dt;if(islandHit(e.x,e.y,20)){e.x-=e.vx*dt;e.y-=e.vy*dt;e.a+=Math.PI*.7}if(dist<520&&e.reload<=0&&Math.abs(diff)<.2)shoot(e,true);if(Math.hypot(e.x-zone.x,e.y-zone.y)>zone.r)damage(e,dt*3)}
-for(let i=bullets.length-1;i>=0;i--){let b=bullets[i];b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(islandHit(b.x,b.y,3)||b.life<=0){bullets.splice(i,1);continue}if(b.enemy){if(Math.hypot(b.x-player.x,b.y-player.y)<20){damage(player,8);bullets.splice(i,1)}}else{for(const e of enemies)if(e.alive&&Math.hypot(b.x-e.x,b.y-e.y)<22){damage(e,26);bullets.splice(i,1);break}}}
+// Ammunition replenishes on its own timer, independent of weapon reload.
+for(const e of enemies){if(!e.alive)continue;e.reload-=dt;e.hit=Math.max(0,e.hit-dt);let target=player.cloak>0?null:player,dx=target?target.x-e.x:Math.cos(e.a)*300,dy=target?target.y-e.y:Math.sin(e.a)*300,dist=target?Math.hypot(dx,dy):999;let desired=target?Math.atan2(dy,dx):e.a;let diff=((desired-e.a+Math.PI*3)%(Math.PI*2))-Math.PI;if(dist>260)e.a+=Math.max(-1,Math.min(1,diff))*dt*.9;else e.a+=Math.max(-1,Math.min(1,diff))*dt*.35; let sp=dist>280?18:dist<180?-7:0;e.vx+=((Math.cos(e.a)*sp)-e.vx)*dt;e.vy+=((Math.sin(e.a)*sp)-e.vy)*dt;e.x+=e.vx*dt;e.y+=e.vy*dt;if(islandHit(e.x,e.y,20)){e.x-=e.vx*dt;e.y-=e.vy*dt;e.a+=Math.PI*.7}if(dist<520&&e.reload<=0&&Math.abs(diff)<.2)shoot(e,true);if(Math.hypot(e.x-zone.x,e.y-zone.y)>zone.r)damage(e,dt*3)}
+for(let i=bullets.length-1;i>=0;i--){let b=bullets[i];if(b.torpedo){let target=enemies.filter(e=>e.alive).sort((a,c)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(c.x-b.x,c.y-b.y))[0];if(target){let desired=Math.atan2(target.y-b.y,target.x-b.x),angle=Math.atan2(b.vy,b.vx),diff=((desired-angle+Math.PI*3)%(Math.PI*2))-Math.PI;angle+=Math.max(-2.2*dt,Math.min(2.2*dt,diff));b.vx=Math.cos(angle)*460;b.vy=Math.sin(angle)*460}}b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;if(islandHit(b.x,b.y,3)||b.life<=0){bullets.splice(i,1);continue}if(b.enemy){if(Math.hypot(b.x-player.x,b.y-player.y)<20){damage(player,b.damage||8);bullets.splice(i,1)}}else{for(const e of enemies)if(e.alive&&Math.hypot(b.x-e.x,b.y-e.y)<22){damage(e,b.damage||selectedClass.damage);bullets.splice(i,1);break}}}
 for(let i=particles.length-1;i>=0;i--){let p=particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;if(p.life<=0)particles.splice(i,1)}
 for(const e of enemies)if(!e.alive&&e.hp<=0){e.hp=-1;for(let i=0;i<12;i++)particles.push({x:e.x,y:e.y,vx:rand(-60,60),vy:rand(-60,60),life:rand(.4,1),r:rand(3,8)})}
 if(Math.hypot(player.x-zone.x,player.y-zone.y)>zone.r)damage(player,dt*5);
 let alive=1+enemies.filter(e=>e.alive).length;if(alive!==Number(document.querySelector('#alive strong').textContent))document.querySelector('#alive strong').textContent=alive;
-document.getElementById('healthFill').style.width=Math.max(0,player.hp)+'%';document.getElementById('hpText').textContent=Math.ceil(Math.max(0,player.hp))+'%';document.getElementById('ammo').textContent=player.ammo;let secs=Math.ceil(zone.t);document.getElementById('zoneText').textContent=`STABLE · ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;if(player.hp<=0&&!over){over=true;showEnd(false)}if(enemies.every(e=>!e.alive)&&!over){over=true;showEnd(true)}}
+document.getElementById('healthFill').style.width=Math.max(0,Math.min(100,player.hp/player.maxHp*100))+'%';document.getElementById('hpText').textContent=`${Math.ceil(Math.max(0,player.hp))}/${player.maxHp}`;document.getElementById('ammo').textContent=player.ammo;let secs=Math.ceil(zone.t);document.getElementById('zoneText').textContent=`STABLE · ${Math.floor(secs/60)}:${String(secs%60).padStart(2,'0')}`;if(player.hp<=0&&!over){over=true;showEnd(false)}if(enemies.every(e=>!e.alive)&&!over){over=true;showEnd(true)}}
 function showEnd(win){let t=document.getElementById('toast');t.textContent=win?'VICTORY':'VESSEL LOST';t.classList.add('show');setTimeout(()=>{document.getElementById('menu').style.display='grid';document.querySelector('.eyebrow').textContent=win?'MISSION COMPLETE':'FLEET STATUS';document.querySelector('.status').textContent=win?'YOU CONTROL THE NORTH ATLANTIC':'THE TIDE CLAIMS ANOTHER';document.getElementById('deploy').textContent='SAIL AGAIN'},800)}
 function draw(){ctx.clearRect(0,0,W,H);let camx=player.x-W/2,camy=player.y-H/2; // ocean
 ctx.fillStyle='#0b5a70';ctx.fillRect(0,0,W,H);ctx.save();ctx.translate(-camx,-camy);
@@ -118,7 +155,8 @@ const ZONE_VIS=1;
 let touchActive=false,touchMove={x:0,y:0},touchFire=false,joyId=null;
 const joy=document.getElementById('joystick'),stick=document.getElementById('stick');joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;touchActive=true;joy.setPointerCapture(e.pointerId);updateJoy(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)updateJoy(e)});joy.addEventListener('pointerup',()=>{joyId=null;touchActive=false;touchMove={x:0,y:0};stick.style.transform='translate(0,0)'});function updateJoy(e){let r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,x=e.clientX-cx,y=e.clientY-cy;let d=Math.hypot(x,y),m=Math.min(d,38);if(d)x=x/d*m,y=y/d*m;stick.style.transform=`translate(${x}px,${y}px)`;touchMove={x:x/38,y:y/38}}
 const fire=document.getElementById('fire');fire.addEventListener('pointerdown',e=>{e.preventDefault();touchFire=true;fireTouch=true});fire.addEventListener('pointerup',()=>{touchFire=false;fireTouch=false});let fireTouch=false;
-document.getElementById('deploy').onclick=()=>{document.getElementById('menu').style.display='none';document.getElementById('toast').classList.remove('show');if(over)init();game=true;last=performance.now();document.querySelector('.eyebrow').textContent='NORTH ATLANTIC // 0600';document.querySelector('.status').textContent='NAVAL BATTLE ROYAL · SOLO DEPLOYMENT';document.getElementById('deploy').textContent='DEPLOY'};
+document.getElementById('deploy').onclick=()=>{init();document.getElementById('menu').style.display='none';document.getElementById('toast').classList.remove('show');game=true;last=performance.now();document.querySelector('.eyebrow').textContent='NORTH ATLANTIC // 0600';document.querySelector('.status').textContent='NAVAL BATTLE ROYAL · SOLO DEPLOYMENT';document.getElementById('deploy').textContent='DEPLOY'};
+document.getElementById('ability').addEventListener('pointerdown',e=>{e.preventDefault();activateSpecial()});
 function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
 </script>
 </body>
