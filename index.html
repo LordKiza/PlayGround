@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a19">
+  <title>Wildbound — The Living Vale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700;800&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="game-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Wildbound home"><span class="brand-mark">✳</span><span>WILDBOUND<small>THE LIVING VALE</small></span></a>
+      <div class="world-label"><span class="live-dot"></span><span>EMBERFALL VALLEY</span><i>•</i><span id="weather">CLEAR SKIES</span></div>
+      <div class="top-actions"><button class="icon-btn" id="soundBtn" title="Toggle sound">♫</button><button class="icon-btn" id="helpBtn" title="How to play">?</button><div class="avatar">R</div></div>
+    </header>
+    <section class="game-layout">
+      <aside class="left-rail">
+        <div class="section-kicker">YOUR JOURNEY</div>
+        <div class="quest-card"><div class="quest-top"><span class="quest-icon">✦</span><span class="quest-tag">FIRST LIGHT</span><span class="quest-dots">•••</span></div><h2>A place to call home</h2><p>Gather what the valley gives. Make a shelter before nightfall.</p><div class="quest-progress"><span id="questCount">0 / 3</span><div class="progress-track"><i id="questProgress"></i></div></div><div class="quest-reward">✧ <span>NEW COMPANION BOND</span></div></div>
+        <div class="side-heading"><span>FIELD NOTES</span><span class="tiny-counter">DAY <b id="dayNum">01</b></span></div>
+        <div class="note-row"><span class="note-symbol leaf">❋</span><span><b>Gather resources</b><small>Wood, stone & berries</small></span><span class="note-check" id="gatherCheck">○</span></div>
+        <div class="note-row"><span class="note-symbol home">⌂</span><span><b>Build a shelter</b><small>Find a quiet clearing</small></span><span class="note-check" id="buildCheck">○</span></div>
+        <div class="side-heading companion-head"><span>YOUR COMPANION</span><button class="dots-btn" id="companionMenu">···</button></div>
+        <div class="companion-card"><div class="creature-portrait" id="portrait"><span class="portrait-spark">✦</span><span class="portrait-creature">◉</span></div><div class="creature-meta"><div class="creature-name">Mosswick <span>♀</span></div><div class="creature-kind">MOSSFOX <i>Lv. 04</i></div><div class="bond-line"><span class="bond-heart">♥</span><div class="bond-track"><i id="bondBar"></i></div><b id="bondText">62%</b></div></div><button class="feed-mini" id="feedBtn" title="Feed Mosswick">◒</button></div>
+        <div class="companion-stats"><div><span>♡</span><b id="petMood">CONTENT</b></div><div><span>⌁</span><b>FOLLOWING</b></div></div>
+        <div class="camp-tip"><span class="tip-icon">☼</span><p><b>Little reminder</b><br>Creatures feel safer close to camp. A full belly makes a brave heart.</p></div>
+        <button class="journal-btn" id="journalBtn"><span>▤</span> JOURNAL <span class="journal-arrow">↗</span></button>
+      </aside>
+      <section class="world-column">
+        <div class="world-frame">
+          <canvas id="world" aria-label="Wildbound game world"></canvas>
+          <div class="world-topline"><div class="location-pill"><span>⌖</span> MISTWOOD MEADOW <i>—</i> <b>SECTOR 03</b></div><div class="day-pill"><span id="sunIcon">☀</span><span id="timeText">09:20</span><i></i><span id="seasonText">EARLY AUTUMN</span></div></div>
+          <div class="world-bottomline"><div class="toast" id="toast">A new day in the valley.</div><div class="coords" id="coords">X 08 · Y 12</div></div>
+          <div class="interaction-prompt" id="interactPrompt"><kbd>E</kbd><span>Interact</span></div>
+          <div class="combat-flash" id="combatFlash"></div>
+          <div class="minimap"><canvas id="map" width="106" height="106"></canvas><span class="map-label">MEADOW</span></div>
+          <div class="touch-controls"><button data-dir="up">▲</button><div><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div></div>
+        </div>
+        <div class="toolbar-row"><div class="tool-hint"><span class="kbd-light">WASD</span> MOVE <span class="hint-sep">·</span><span class="kbd-light">E</span> INTERACT <span class="hint-sep">·</span><span class="kbd-light">SPACE</span> CALL COMPANION</div><div class="hotbar" id="hotbar"></div></div>
+        <div class="bottom-status"><span class="safe-zone"><i></i> VALLEY IS AT PEACE</span><span class="status-sep">/</span><span id="messageLine">The breeze carries the scent of rain and pine.</span><button id="mapBtn">⌖ <span>MAP</span></button></div>
+      </section>
+      <aside class="right-rail">
+        <div class="survival-head"><div><span class="section-kicker">TRAIL CONDITION</span><h2>Stay steady.</h2></div><span class="condition-icon">◌</span></div>
+        <div class="survival-card"><div class="meter-row"><div class="meter-icon food">◒</div><div class="meter-copy"><div><b>HUNGER</b><span id="hungerValue">84%</span></div><div class="meter-track"><i id="hungerBar" class="good" style="width:84%"></i></div><small id="hungerHint">A little hungry</small></div></div><div class="meter-row"><div class="meter-icon water">⌁</div><div class="meter-copy"><div><b>HYDRATION</b><span id="waterValue">91%</span></div><div class="meter-track"><i id="waterBar" class="good" style="width:91%"></i></div><small id="waterHint">Feeling refreshed</small></div></div><div class="meter-row"><div class="meter-icon energy">ϟ</div><div class="meter-copy"><div><b>STAMINA</b><span id="staminaValue">100%</span></div><div class="meter-track"><i id="staminaBar" class="good" style="width:100%"></i></div><small>Rest by your campfire</small></div></div></div>
+        <div class="inventory-heading"><span class="section-kicker">PACK & POCKETS</span><button id="inventoryBtn">OPEN <span>↗</span></button></div>
+        <div class="inventory-grid" id="inventoryGrid"></div>
+        <div class="quick-craft"><div><span class="craft-symbol">⌂</span><span><b>Quick craft</b><small>Make a camp shelter</small></span></div><button id="craftBtn">CRAFT <span>→</span></button></div>
+        <div class="campfire-card"><div class="fire-illustration">♨</div><div><b id="campStatus">A campfire would be cozy.</b><small id="campSub">Build a hearth to rest & cook.</small></div><span class="fire-status" id="fireStatus">—</span></div>
+        <div class="multiplayer-card"><span class="online-icon">◎</span><div><b>TRAIL TOGETHER</b><small>Invite a friend to your valley</small></div><button id="inviteBtn">INVITE <span>↗</span></button></div>
+        <div class="controls-card"><div class="controls-title">TRAIL GUIDE <span>⌄</span></div><div><kbd>W A S D</kbd> Walk the valley <kbd>E</kbd> Gather / use</div><div><kbd>1—5</kbd> Select a tool <kbd>F</kbd> Feed companion</div></div>
+      </aside>
+    </section>
+    <footer class="footer"><span>WILDBOUND <i>×</i> A LITTLE WORLD, SHARED</span><span>EVERY TRAIL HAS A STORY <i>✳</i></span><span>BUILD 0.9.4 <b>•</b> AUTOSAVED</span></footer>
+  </main>
+  <div class="modal-backdrop" id="modalBackdrop"><div class="modal" id="modal"><button class="modal-close" id="modalClose">×</button><div class="modal-kicker">FIELD GUIDE</div><h2 id="modalTitle">Welcome to the valley.</h2><div id="modalBody"></div></div></div>
+  <script src="game.js"></script>
+</body>
+</html>
