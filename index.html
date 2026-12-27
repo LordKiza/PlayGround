@@ -34,9 +34,11 @@
             <div id="online-fields" class="online-fields hidden">
               <div class="room-actions">
                 <button class="room-action selected" data-room-action="create">CREATE A ROOM</button>
+                <button class="room-action" data-room-action="matchmaking">QUICK MATCH</button>
                 <button class="room-action" data-room-action="join">JOIN A ROOM</button>
               </div>
               <div id="join-row" class="join-row hidden"><input id="room-code" maxlength="6" placeholder="6-LETTER CODE" autocomplete="off" /><button id="join-room" class="join-button">JOIN →</button></div>
+              <div id="matchmaking-row" class="matchmaking-row hidden"><button id="find-match" class="matchmaking-button">FIND AN OPPONENT <span>→</span></button><button id="cancel-match" class="cancel-match hidden">CANCEL</button></div>
               <p class="room-hint" id="room-hint">You'll get a room code to share with your team.</p>
             </div>
             <div class="position-heading"><span class="field-label">PICK YOUR POSITION</span><span class="position-help">ONE PLAYER. ONE JOB.</span></div>
