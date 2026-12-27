@@ -79,6 +79,16 @@
           <div class="pitch-tip"><span class="tip-icon">✳</span><span id="tip-text">Find space. Call for the ball. Make something happen.</span></div>
           <div class="match-controls"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> MOVE</span><span><kbd>SPACE</kbd> PASS / SHOOT</span><span><kbd>SHIFT</kbd> SPRINT</span></div>
         </div>
+        <div class="mobile-controls" id="mobile-controls" aria-label="Touch controls">
+          <div class="touch-joystick" id="touch-joystick" role="group" aria-label="Move player">
+            <span class="joystick-ring"></span><span class="joystick-stick" id="joystick-stick"></span>
+          </div>
+          <div class="touch-actions">
+            <button class="touch-button sprint-button" id="touch-sprint" aria-label="Sprint"><span>⇧</span><small>SPRINT</small></button>
+            <button class="touch-button tackle-button" id="touch-tackle" aria-label="Tackle"><span>E</span><small>TACKLE</small></button>
+            <button class="touch-button kick-button" id="touch-kick" aria-label="Pass or shoot"><span>●</span><small>PASS / SHOOT</small></button>
+          </div>
+        </div>
         <div id="room-banner" class="room-banner hidden"><span>ROOM CODE</span><strong id="active-room-code">------</strong><button id="copy-code">COPY</button><span id="room-player-count">1 / 8 PLAYERS</span></div>
       </section>
     </main>
