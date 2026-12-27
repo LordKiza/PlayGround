@@ -14,14 +14,20 @@ async function body(req) {
   let raw=''; for await (const part of req) { raw+=part; if(raw.length>30000)throw new Error('Request too large'); }
   try { return raw ? JSON.parse(raw) : {}; } catch { throw new Error('Invalid JSON'); }
 }
-function publicRoom(room) { return { code:room.code, playerId:'', host:false, team:0, slot:0, role:'FW' }; }
+const slotSets={
+  '5':{human:[0,1,2,3,4],wanted:{GK:[0],DF:[1,3],MF:[2],FW:[4]}},
+  '3':{human:[1,2],wanted:{DF:[1],MF:[1,2],FW:[2]}}
+};
+function normalizeFormat(value){const format=String(value||'5');return format==='3'?'3':'5';}
 function chooseSlot(room, preferred) {
+  const format=room.format||'5',slotSet=slotSets[format];
+  if(format==='3'&&String(preferred).toUpperCase()==='GK')return null;
   const counts=[0,0];for(const p of room.players.values())counts[p.team]++;
   const teams=counts[0]<=counts[1]?[0,1]:[1,0];
-  const wanted={GK:[0],DF:[1,3],MF:[2],FW:[4]}[preferred]||[4];
+  const wanted=slotSet.wanted[String(preferred).toUpperCase()]||slotSet.human;
   for(const team of teams){
     for(const index of wanted)if(![...room.players.values()].some(p=>p.team===team&&p.slot===index))return {team,slot:index};
-    for(let index=0;index<5;index++)if(![...room.players.values()].some(p=>p.team===team&&p.slot===index))return {team,slot:index};
+    for(const index of slotSet.human)if(![...room.players.values()].some(p=>p.team===team&&p.slot===index))return {team,slot:index};
   }
   return null;
 }
@@ -31,15 +37,20 @@ const server=http.createServer(async(req,res)=>{
     const url=new URL(req.url,'http://localhost');
     if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'});return res.end();}
     if(url.pathname==='/api/room'&&req.method==='POST'){
-      const input=await body(req);let roomCode;do{roomCode=code();}while(rooms.has(roomCode));
-      const room={code:roomCode,players:new Map(),hostId:null,hostState:null,created:Date.now()};
+      const input=await body(req),format=normalizeFormat(input.format);
+      if(format==='3'&&String(input.role||'FW').toUpperCase()==='GK')return send(res,409,{error:'Goalkeepers are AI-controlled in 3-v-3.'});
+      let roomCode;do{roomCode=code();}while(rooms.has(roomCode));
+      const room={code:roomCode,format,players:new Map(),hostId:null,hostState:null,created:Date.now()};
       const member=addPlayer(room,input,true);if(!member)return send(res,409,{error:'Could not create a room.'});
       rooms.set(roomCode,room);return send(res,200,member);
     }
     if(url.pathname==='/api/join'&&req.method==='POST'){
       const input=await body(req),room=rooms.get(String(input.code||'').toUpperCase());
       if(!room)return send(res,404,{error:'Room not found. Check the code and try again.'});
-      prune(room);if(room.players.size>=8)return send(res,409,{error:'This room is full. Try another team.'});
+      const requestedFormat=normalizeFormat(input.format);
+      if(requestedFormat!==room.format)return send(res,409,{error:`This room is a ${room.format}-v-${room.format} room.`});
+      if(room.format==='3'&&String(input.role||'FW').toUpperCase()==='GK')return send(res,409,{error:'Goalkeepers are AI-controlled in 3-v-3.'});
+      prune(room);const capacity=room.format==='3'?4:8;if(room.players.size>=capacity)return send(res,409,{error:'This room is full. Try another team.'});
       const member=addPlayer(room,input,false);if(!member)return send(res,409,{error:'No positions left in this room.'});
       return send(res,200,member);
     }
@@ -49,7 +60,7 @@ const server=http.createServer(async(req,res)=>{
       if(!ticket){return send(res,200,{status:'idle'});}
       if(Date.now()-ticket.seen>45000){matchmakingQueue.delete(ticketId);return send(res,200,{status:'expired'});}
       ticket.seen=Date.now();
-      if(ticket.roomCode){const room=rooms.get(ticket.roomCode);if(room)return send(res,200,{status:'matched',code:ticket.roomCode});}
+      if(ticket.roomCode){const room=rooms.get(ticket.roomCode);if(room&&ticket.match)return send(res,200,{status:'matched',...ticket.match});}
       return send(res,200,{status:'searching'});
     }
     if(url.pathname==='/api/matchmaking/cancel'&&req.method==='POST'){
@@ -57,26 +68,30 @@ const server=http.createServer(async(req,res)=>{
       return send(res,200,{status:'cancelled'});
     }
     if(url.pathname==='/api/matchmaking'&&req.method==='POST'){
-      const input=await body(req),role=String(input.role||'FW').toUpperCase();
+      const input=await body(req),role=String(input.role||'FW').toUpperCase(),format=normalizeFormat(input.format);
+      if(format==='3'&&role==='GK')return send(res,409,{error:'Goalkeepers are AI-controlled in 3-v-3.'});
       const now=Date.now();
-      for(const [ticketId,ticket] of matchmakingQueue)if(now-ticket.seen>45000||ticket.roomCode)matchmakingQueue.delete(ticketId);
+      for(const [ticketId,ticket] of matchmakingQueue)if(now-ticket.seen>45000)matchmakingQueue.delete(ticketId);
       const ticketId=id();
       let opponent=null;
       for(const [ticketKey,ticket] of matchmakingQueue){
-        if(!ticket.roomCode&&ticket.role!==role){opponent={ticketId:ticketKey,ticket};break;}
+        if(!ticket.roomCode&&ticket.format===format&&ticket.role!==role){opponent={ticketId:ticketKey,ticket};break;}
       }
       if(opponent){
         let roomCode;do{roomCode=code();}while(rooms.has(roomCode));
-        const room={code:roomCode,players:new Map(),hostId:null,hostState:null,created:Date.now(),matched:true};
+        const room={code:roomCode,format,players:new Map(),hostId:null,hostState:null,created:Date.now(),matched:true};
         const host=addPlayer(room,{name:opponent.ticket.name,role:opponent.ticket.role},true);
         const member=addPlayer(room,{name:input.name,role},false);
         if(!host||!member){return send(res,409,{error:'Could not match players.'});}
         rooms.set(roomCode,room);
+        const hostMatch={code:roomCode,...host};
+        const memberMatch={code:roomCode,...member};
         opponent.ticket.roomCode=roomCode;
-        matchmakingQueue.set(ticketId,{name:String(input.name||'PLAYER').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'PLAYER',role,seen:now,roomCode});
-        return send(res,200,{ticketId,status:'matched',code:roomCode,playerId:member.playerId,host:false,team:member.team,slot:member.slot,role:member.role});
+        opponent.ticket.match=hostMatch;
+        matchmakingQueue.set(ticketId,{name:String(input.name||'PLAYER').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'PLAYER',role,format,seen:now,roomCode,match:memberMatch});
+        return send(res,200,{ticketId,status:'matched',...memberMatch});
       }
-      matchmakingQueue.set(ticketId,{name:String(input.name||'PLAYER').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'PLAYER',role,seen:now,roomCode:null});
+      matchmakingQueue.set(ticketId,{name:String(input.name||'PLAYER').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'PLAYER',role,format,seen:now,roomCode:null});
       return send(res,200,{ticketId,status:'searching'});
     }
     const stateMatch=url.pathname.match(/^\/api\/room\/([A-Z0-9]+)$/i);
@@ -84,7 +99,7 @@ const server=http.createServer(async(req,res)=>{
       const room=rooms.get(stateMatch[1].toUpperCase());if(!room)return send(res,404,{error:'Room closed.'});
       prune(room);const playerId=url.searchParams.get('player');
       if(playerId&&room.players.has(playerId))room.players.get(playerId).seen=Date.now();
-      return send(res,200,{players:[...room.players.values()].map(({id,name,team,slot,role,state})=>({id,name,team,slot,role,state})),hostState:room.hostState});
+      return send(res,200,{format:room.format,capacity:room.format==='3'?4:8,players:[...room.players.values()].map(({id,name,team,slot,role,state})=>({id,name,team,slot,role,state})),hostState:room.hostState});
     }
     const updateMatch=url.pathname.match(/^\/api\/room\/([A-Z0-9]+)\/state$/i);
     if(updateMatch&&req.method==='POST'){
@@ -104,7 +119,11 @@ const server=http.createServer(async(req,res)=>{
 });
 function addPlayer(room,input,host){
   const assigned=chooseSlot(room,String(input.role||'FW').toUpperCase());if(!assigned)return null;
-  const playerId=id(),roles=['GK','DF','MF','FW'],role=['GK','DF','MF','FW'][assigned.slot===0?0:assigned.slot===2?2:assigned.slot===4?3:1];
+  const playerId=id();
+  let role;
+  const requested=String(input.role||'FW').toUpperCase();
+  if(room.format==='3') role=requested==='DF'?'DF':requested==='MF'?'MF':'FW';
+  else role=['GK','DF','MF','DF','FW'][assigned.slot]||'FW';
   const player={id:playerId,name:String(input.name||'PLAYER').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'PLAYER',team:assigned.team,slot:assigned.slot,role,state:null,seen:Date.now()};
   room.players.set(playerId,player);if(host)room.hostId=playerId;
   return {code:room.code,playerId,host,team:player.team,slot:player.slot,role:player.role};
