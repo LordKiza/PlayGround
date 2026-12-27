@@ -73,7 +73,42 @@ window.addEventListener('keydown', e => {
   if (e.key === 'Escape' && game?.running && !game.finished) togglePause();
 });
 window.addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
-window.addEventListener('blur', () => keys.clear());
+window.addEventListener('blur', () => { keys.clear(); touchInput.dx=0; touchInput.dy=0; touchInput.sprint=false; });
+
+const touchInput = { dx:0, dy:0, sprint:false, joystickId:null };
+const joystick = $('#touch-joystick');
+const joystickStick = $('#joystick-stick');
+
+function updateJoystick(e) {
+  const rect = joystick.getBoundingClientRect();
+  let dx = e.clientX - (rect.left + rect.width/2);
+  let dy = e.clientY - (rect.top + rect.height/2);
+  const max = rect.width * .32;
+  const distance = Math.hypot(dx,dy);
+  if (distance > max) { dx = dx/distance*max; dy = dy/distance*max; }
+  joystickStick.style.transform = `translate(${dx}px, ${dy}px)`;
+  touchInput.dx = dx/max; touchInput.dy = dy/max;
+}
+function resetJoystick() {
+  touchInput.dx=0; touchInput.dy=0; touchInput.joystickId=null;
+  joystickStick.style.transform='translate(0, 0)';
+}
+joystick.addEventListener('pointerdown', e => {
+  e.preventDefault(); touchInput.joystickId=e.pointerId; joystick.setPointerCapture?.(e.pointerId); updateJoystick(e);
+});
+joystick.addEventListener('pointermove', e => { if (touchInput.joystickId===e.pointerId) { e.preventDefault(); updateJoystick(e); } });
+joystick.addEventListener('pointerup', e => { if (touchInput.joystickId===e.pointerId) resetJoystick(); });
+joystick.addEventListener('pointercancel', resetJoystick);
+
+function bindHold(button, property) {
+  button.addEventListener('pointerdown', e => { e.preventEvent?.(); e.preventDefault(); button.setPointerCapture?.(e.pointerId); touchInput[property]=true; });
+  const release = e => { e.preventDefault?.(); touchInput[property]=false; };
+  button.addEventListener('pointerup', release); button.addEventListener('pointercancel', release); button.addEventListener('lostpointercapture', release);
+}
+bindHold($('#touch-sprint'), 'sprint');
+$('#touch-kick').addEventListener('pointerdown', e => { e.preventDefault(); kickBall(); });
+$('#touch-tackle').addEventListener('pointerdown', e => { e.preventDefault(); tackle(); });
+
 canvas.addEventListener('pointerdown', e => {
   if (!game?.running || game.paused) return;
   const r = canvas.getBoundingClientRect(), x = (e.clientX-r.left)/r.width*W, y=(e.clientY-r.top)/r.height*H;
@@ -162,11 +197,15 @@ function update(dt) {
   if (game.goalPause > 0) { game.goalPause -= dt; if (game.goalPause <= 0) kickoff(); return; }
   game.time -= dt; if (game.time <= 0) { game.time = 0; finishMatch(); return; }
   game.touchCooldown = Math.max(0, game.touchCooldown-dt);
-  const user = game.user, dirX = (keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0), dirY=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
+  const keyboardX = (keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0);
+  const keyboardY = (keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);
+  const dirX = keyboardX || touchInput.dx, dirY = keyboardY || touchInput.dy;
+  const sprinting = keys.has('shift') || touchInput.sprint;
+  const user = game.user;
   if (user.target && !dirX && !dirY) {
     const dx=user.target.x-user.x,dy=user.target.y-user.y;
-    if(Math.hypot(dx,dy)>12){const d=norm(dx,dy); movePlayer(user,d.x,d.y,dt,keys.has('shift'));} else user.target=null;
-  } else if (dirX || dirY) { user.target=null; const d=norm(dirX,dirY); movePlayer(user,d.x,d.y,dt,keys.has('shift')); }
+    if(Math.hypot(dx,dy)>12){const d=norm(dx,dy); movePlayer(user,d.x,d.y,dt,sprinting);} else user.target=null;
+  } else if (dirX || dirY) { user.target=null; const d=norm(dirX,dirY); movePlayer(user,d.x,d.y,dt,sprinting); }
   else movePlayer(user,0,0,dt,false);
   for (const p of game.players) {
     if(p===user) continue;
