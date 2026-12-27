@@ -3,7 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { extname, join, normalize } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
-const root = process.cwd();
+const root = process.env.STATIC_ROOT ? new URL(process.env.STATIC_ROOT, 'file://' + process.cwd() + '/').pathname : process.cwd();
 const rooms = new Map();
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8', '.svg':'image/svg+xml' };
 const code = () => randomBytes(3).toString('hex').toUpperCase();
