@@ -16,6 +16,16 @@ const otherSlots = [
   { role: 'DF', label: 'DEFENDER', shirt: 5, x: 710, y: 388 },
   { role: 'FW', label: 'FORWARD', shirt: 9, x: 375, y: 280 }
 ];
+const slots3 = [
+  { role: 'GK', label: 'KEEPER', shirt: 1, x: 92, y: 280 },
+  { role: 'DF', label: 'DEFENDER', shirt: 4, x: 300, y: 280 },
+  { role: 'FW', label: 'FORWARD', shirt: 9, x: 625, y: 280 }
+];
+const otherSlots3 = [
+  { role: 'GK', label: 'KEEPER', shirt: 1, x: 908, y: 280 },
+  { role: 'DF', label: 'DEFENDER', shirt: 4, x: 700, y: 280 },
+  { role: 'FW', label: 'FORWARD', shirt: 9, x: 375, y: 280 }
+];
 const ui = {
   welcome: $('#welcome-screen'), game: $('#game-screen'), error: $('#setup-error'), name: $('#player-name'),
   onlineFields: $('#online-fields'), joinRow: $('#join-row'), roomCode: $('#room-code'), roomHint: $('#room-hint'),
@@ -23,19 +33,40 @@ const ui = {
   roomBanner: $('#room-banner'), activeCode: $('#active-room-code'), playerCount: $('#room-player-count'),
   matchStatus: $('#match-status'), tip: $('#tip-text'), flash: $('#goal-flash'), pause: $('#pause-overlay'), end: $('#match-end-overlay')
 };
-let mode = 'offline', roomAction = 'create', selectedRole = 'FW', game = null, animationId = 0, lastTime = 0;
+let mode = 'offline', roomAction = 'create', selectedRole = 'FW', gameFormat = '5', game = null, animationId = 0, lastTime = 0;
 let keys = new Set(), muted = false, audio = null, netPoll = null, netSend = 0, room = null, lastServerTick = 0;
 let matchmakingPoll = null, matchmakingTicket = null, matchmakingSearch = false;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const norm = (x, y) => { const m = Math.hypot(x, y) || 1; return { x: x / m, y: y / m }; };
 
+function updateRoleAvailability() {
+  const keeperCard = document.querySelector('.position-card[data-position="GK"]');
+  const disabled = gameFormat === '3' && mode === 'online';
+  keeperCard.classList.toggle('disabled', disabled);
+  keeperCard.setAttribute('aria-disabled', String(disabled));
+  if (disabled && selectedRole === 'GK') {
+    selectedRole = 'FW';
+    document.querySelectorAll('.position-card').forEach(card => card.classList.toggle('selected', card.dataset.position === 'FW'));
+  }
+}
 for (const tab of document.querySelectorAll('.mode-tab')) tab.addEventListener('click', () => {
   mode = tab.dataset.mode;
   document.querySelectorAll('.mode-tab').forEach(t => { t.classList.toggle('active', t === tab); t.setAttribute('aria-selected', t === tab); });
   ui.onlineFields.classList.toggle('hidden', mode !== 'online');
+  updateRoleAvailability();
   $('#connection-label').textContent = mode === 'online' ? 'READY TO CONNECT' : 'READY FOR KICKOFF';
   ui.error.textContent = '';
+});
+for (const tab of document.querySelectorAll('.format-tab')) tab.addEventListener('click', () => {
+  gameFormat = tab.dataset.format;
+  document.querySelectorAll('.format-tab').forEach(t => { t.classList.toggle('active', t === tab); t.setAttribute('aria-selected', t === tab); });
+  updateRoleAvailability();
+  $('#format-label') && ($('#format-label').textContent = `${gameFormat}-A-SIDE · 1ST HALF`);
+  $('.top-meta span:last-child').textContent = `${gameFormat}V${gameFormat} · SEASON 01`;
+  ui.roomHint.textContent = roomAction === 'matchmaking'
+    ? `We’ll find a nearby player and place you into a balanced ${gameFormat}-v-${gameFormat} room.`
+    : ui.roomHint.textContent;
 });
 for (const b of document.querySelectorAll('.room-action')) b.addEventListener('click', () => {
   roomAction = b.dataset.roomAction;
@@ -43,10 +74,11 @@ for (const b of document.querySelectorAll('.room-action')) b.addEventListener('c
   ui.joinRow.classList.toggle('hidden', roomAction !== 'join');
   $('#matchmaking-row').classList.toggle('hidden', roomAction !== 'matchmaking');
   if (roomAction === 'join') ui.roomHint.textContent = 'Enter the 6-letter code your teammate shared.';
-  else if (roomAction === 'matchmaking') ui.roomHint.textContent = 'We’ll find a nearby player and place you into a balanced 5-v-5 room.';
+  else if (roomAction === 'matchmaking') ui.roomHint.textContent = `We’ll find a nearby player and place you into a balanced ${gameFormat}-v-${gameFormat} room.`;
   else ui.roomHint.textContent = 'You\'ll get a room code to share with your team.';
 });
 for (const b of document.querySelectorAll('.position-card')) b.addEventListener('click', () => {
+  if (b.classList.contains('disabled')) return;
   selectedRole = b.dataset.position;
   document.querySelectorAll('.position-card').forEach(x => x.classList.toggle('selected', x === b));
 });
@@ -64,8 +96,16 @@ $('#resume-button').addEventListener('click', togglePause);
 $('#quit-button').addEventListener('click', leaveGame);
 $('#end-quit-button').addEventListener('click', leaveGame);
 $('#rematch-button').addEventListener('click', () => {
-  if (room) { room = null; stopNetwork(); startGame(); }
-  else startGame();
+  if (!room) { startGame(); return; }
+  stopNetwork();
+  createMatch(game.name);
+  ui.end.classList.add('hidden');
+  ui.game.classList.remove('hidden');
+  updatePlayerUI();
+  lastTime = performance.now();
+  cancelAnimationFrame(animationId);
+  animationId = requestAnimationFrame(frame);
+  startNetwork();
 });
 $('#copy-code').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(room.code); $('#copy-code').textContent = 'COPIED'; setTimeout(() => $('#copy-code').textContent = 'COPY', 1200); }
@@ -134,7 +174,7 @@ async function findMatch() {
   button.innerHTML = 'SEARCHING <span>•••</span>'; ui.error.textContent = ''; ui.roomHint.textContent = 'Looking for an available opponent…';
   try {
     const name = ui.name.value.trim().toUpperCase() || 'PLAYER ONE';
-    const result = await api('/api/matchmaking', { method: 'POST', body: JSON.stringify({ name, role: selectedRole }) });
+    const result = await api('/api/matchmaking', { method: 'POST', body: JSON.stringify({ name, role: selectedRole, format: gameFormat }) });
     matchmakingTicket = result.ticketId;
     if (result.status === 'matched') await enterMatchedRoom(result);
     else { cancelMatchmakingPoll(); matchmakingPoll = setInterval(pollMatchmaking, 1000); pollMatchmaking(); }
@@ -147,7 +187,7 @@ async function cancelMatchmaking() {
   matchmakingTicket = null; matchmakingSearch = false;
   const button = $('#find-match'), cancel = $('#cancel-match');
   button.disabled = false; button.classList.remove('searching'); cancel.classList.add('hidden');
-  button.innerHTML = 'FIND AN OPPONENT <span>→</span>'; ui.roomHint.textContent = 'We’ll find a nearby player and place you into a balanced 5-v-5 room.';
+  button.innerHTML = 'FIND AN OPPONENT <span>→</span>'; ui.roomHint.textContent = `We’ll find a nearby player and place you into a balanced ${gameFormat}-v-${gameFormat} room.`;
 }
 async function pollMatchmaking() {
   if (!matchmakingTicket) return;
@@ -159,11 +199,10 @@ async function pollMatchmaking() {
 }
 async function enterMatchedRoom(match) {
   cancelMatchmakingPoll(); matchmakingSearch = false; matchmakingTicket = null;
-  await startGameFromMatch(match.code);
+  await startGameFromMatch(match);
 }
-async function startGameFromMatch(code) {
+async function startGameFromMatch(result) {
   const name = ui.name.value.trim().toUpperCase() || 'PLAYER ONE';
-  const result = await api('/api/join', { method: 'POST', body: JSON.stringify({ name, role: selectedRole, code }) });
   room = result;
   createMatch(name);
   ui.welcome.classList.add('hidden'); ui.game.classList.remove('hidden');
@@ -178,7 +217,7 @@ async function startGame(joinCode = '') {
     room = null;
     if (mode === 'online') {
       const endpoint = joinCode ? '/api/join' : '/api/room';
-      const result = await api(endpoint, { method: 'POST', body: JSON.stringify({ name, role: selectedRole, code: joinCode }) });
+      const result = await api(endpoint, { method: 'POST', body: JSON.stringify({ name, role: selectedRole, format: gameFormat, code: joinCode }) });
       room = result;
     }
     createMatch(name);
@@ -198,14 +237,19 @@ function api(path, options = {}) {
   });
 }
 function createMatch(name) {
-  const home = slots.map((s,i) => makePlayer(s,0,i)), away = otherSlots.map((s,i) => makePlayer(s,1,i));
-  const roleToIndex = role => role === 'GK' ? 0 : role === 'MF' ? 2 : role === 'FW' ? 4 : 1;
+  const formatSlots = gameFormat === '3' ? slots3 : slots;
+  const formatOtherSlots = gameFormat === '3' ? otherSlots3 : otherSlots;
+  const home = formatSlots.map((s,i) => makePlayer(s,0,i)), away = formatOtherSlots.map((s,i) => makePlayer(s,1,i));
+  const roleToIndex = role => gameFormat === '3'
+    ? (role === 'GK' ? 0 : role === 'FW' ? 2 : 1)
+    : (role === 'GK' ? 0 : role === 'MF' ? 2 : role === 'FW' ? 4 : 1);
   let userIndex = roleToIndex(selectedRole);
   if (room?.slot !== undefined) userIndex = room.slot;
   const userTeam = room?.team ?? 0;
   const player = (userTeam ? away : home)[userIndex];
-  player.userId = room?.playerId || 'local'; player.name = name; player.role = slots[userIndex].role;
-  player.user = true; player.stamina = 1; player.number = slots[userIndex].shirt;
+  const slotDef = formatSlots[userIndex];
+  player.userId = room?.playerId || 'local'; player.name = name; player.role = slotDef.role;
+  player.user = true; player.stamina = 1; player.number = slotDef.shirt;
   if (room) { player.name = name; room.slot = userIndex; }
   game = {
     players: [...home, ...away], ball: { x: 500, y: 280, vx: 0, vy: 0, spin: 0, z: 0, vz: 0, owner: null },
@@ -219,7 +263,9 @@ function createMatch(name) {
   $('#fulltime-title').textContent = 'WHAT A MATCH.';
 }
 function makePlayer(slot, team, index) {
-  const base = team ? otherSlots[index] : slots[index];
+  const formatSlots = gameFormat === '3' ? slots3 : slots;
+  const formatOtherSlots = gameFormat === '3' ? otherSlots3 : otherSlots;
+  const base = team ? formatOtherSlots[index] : formatSlots[index];
   return { x: base.x, y: base.y, vx:0, vy:0, team, index, role: slot.role, shirt: slot.shirt, number: slot.shirt, name: '', userId:null, user:false,
     stamina:.88, target:null, action:0, actionType:'', aiDelay:Math.random()*0.35, passDelay:0, homeX:base.x, homeY:base.y, speed:0 };
 }
@@ -434,13 +480,15 @@ function scoreGoal(team){
 }
 function kickoff(){
   game.ball={x:500,y:280,vx:0,vy:0,spin:0,z:0,vz:0,owner:null};
-  for(const p of game.players){const base=p.team?otherSlots[p.index]:slots[p.index];p.x=base.x;p.y=base.y;p.vx=0;p.vy=0;}
+  const formatSlots = gameFormat === '3' ? slots3 : slots;
+  const formatOtherSlots = gameFormat === '3' ? otherSlots3 : otherSlots;
+  for(const p of game.players){const base=p.team?formatOtherSlots[p.index]:formatSlots[p.index];p.x=base.x;p.y=base.y;p.vx=0;p.vy=0;}
   ui.flash.classList.remove('show');
 }
 function updateHUD(){
   const seconds=Math.ceil(game.time);ui.clock.textContent=`${String(Math.floor(seconds/60)).padStart(2,'0')}:${String(seconds%60).padStart(2,'0')}`;
-  const online=room?game.players.filter(p=>p.user&&p.userId!=='local').length+1:0;
-  if(room)ui.playerCount.textContent=`${online} / 8 PLAYERS`;
+  const online=room?room.players?.length || game.players.filter(p=>p.user&&p.userId!=='local').length+1:0;
+  if(room){const capacity=gameFormat==='3'?4:8;ui.playerCount.textContent=`${online} / ${capacity} PLAYERS`;}
   if(game.user.stamina<.2)ui.tip.textContent='Take a breather. Your legs will come back.';
 }
 function finishMatch(){
@@ -461,11 +509,12 @@ async function pollNetwork(){
   try{
     const state=await api(`/api/room/${room.code}?player=${encodeURIComponent(room.playerId)}`);
     if(!room)return;
-    room.players=state.players;ui.playerCount.textContent=`${state.players.length} / 8 PLAYERS`;
+    room.players=state.players;if(state.format)gameFormat=state.format;
+    ui.playerCount.textContent=`${state.players.length} / ${state.capacity|| (gameFormat==='3'?4:8)} PLAYERS`;
     for(const remote of state.players){
       if(remote.id===room.playerId)continue;
       const p=game.players.find(x=>x.team===remote.team&&x.index===remote.slot);
-      if(p){p.user=true;p.userId=remote.id;p.name=remote.name;p.role=remote.role;p.number=slots[remote.slot].shirt;
+      if(p){const remoteSlots=gameFormat==='3'?(remote.team?otherSlots3:slots3):(remote.team?otherSlots:slots);p.user=true;p.userId=remote.id;p.name=remote.name;p.role=remote.role;p.number=remoteSlots[remote.slot]?.shirt||p.number;
         p.x=remote.state?.x??p.x;p.y=remote.state?.y??p.y;p.vx=remote.state?.vx??0;p.vy=remote.state?.vy??0;p.facing=remote.state?.facing??p.facing;p.stamina=remote.state?.stamina??p.stamina;}
     }
     if(state.hostState&&room.host!==true){

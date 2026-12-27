@@ -28,6 +28,10 @@
             <button class="mode-tab active" data-mode="offline" role="tab" aria-selected="true"><span class="mode-icon">◉</span> PLAY OFFLINE <small>vs AI</small></button>
             <button class="mode-tab" data-mode="online" role="tab" aria-selected="false"><span class="mode-icon">◎</span> PLAY ONLINE <small>with friends</small></button>
           </div>
+          <div class="format-tabs" role="tablist" aria-label="Team format">
+            <button class="format-tab active" data-format="5" role="tab" aria-selected="true">5V5 <small>CLASSIC</small></button>
+            <button class="format-tab" data-format="3" role="tab" aria-selected="false">3V3 <small>FAST FOOTBALL</small></button>
+          </div>
           <div class="setup-card">
             <label class="field-label" for="player-name">YOUR NAME <span>ON THE BACK OF YOUR SHIRT</span></label>
             <input id="player-name" maxlength="14" value="PLAYER ONE" autocomplete="nickname" />
@@ -71,7 +75,7 @@
         <div class="pitch-wrap">
           <canvas id="pitch" width="1200" height="680" aria-label="Top-down football match"></canvas>
           <div class="pitch-overlay top-left"><span class="status-dot"></span><span id="match-status">MATCH IN PROGRESS</span></div>
-          <div class="pitch-overlay top-right"><span id="online-badge" class="online-badge hidden">● ONLINE</span><span>5-A-SIDE · 1ST HALF</span></div>
+          <div class="pitch-overlay top-right"><span id="online-badge" class="online-badge hidden">● ONLINE</span><span id="format-label">5-A-SIDE · 1ST HALF</span></div>
           <div class="goal-flash" id="goal-flash"><span>GOAL!</span><small>WHAT A FINISH</small></div>
           <div class="pause-overlay hidden" id="pause-overlay"><div class="pause-content"><span class="eyebrow">TAKE A BREATHER</span><h2>HALF TIME.<br><em>Not really.</em></h2><button class="play-button" id="resume-button"><span>BACK TO IT</span><span class="play-arrow">↗</span></button><button id="quit-button" class="text-button">LEAVE THE MATCH</button></div></div>
           <div class="match-end-overlay hidden" id="match-end-overlay"><div class="pause-content"><span class="eyebrow">FULL TIME</span><h2 id="fulltime-title">WHAT A MATCH.</h2><p class="fulltime-score" id="fulltime-score">0 — 0</p><button class="play-button" id="rematch-button"><span>RUN IT BACK</span><span class="play-arrow">↗</span></button><button id="end-quit-button" class="text-button">BACK TO THE MENU</button></div></div>
@@ -91,7 +95,7 @@
             <button class="touch-button kick-button" id="touch-kick" aria-label="Pass or shoot"><span>●</span><small>PASS / SHOOT</small></button>
           </div>
         </div>
-        <div id="room-banner" class="room-banner hidden"><span>ROOM CODE</span><strong id="active-room-code">------</strong><button id="copy-code">COPY</button><span id="room-player-count">1 / 8 PLAYERS</span></div>
+        <div id="room-banner" class="room-banner hidden"><span>ROOM CODE</span><strong id="active-room-code">------</strong><button id="copy-code">COPY</button><span id="room-player-count">ROOM · 1 PLAYER</span></div>
       </section>
     </main>
     <footer class="site-footer"><span>MADE FOR THE LOVE OF THE GAME <span class="footer-heart">♥</span></span><span>NO ADS. NO DRAMA. JUST FOOTBALL.</span><span>© TOUCHLINE 2025</span></footer>
