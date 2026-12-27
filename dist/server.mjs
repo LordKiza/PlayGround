@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 
 const root = process.env.STATIC_ROOT ? new URL(process.env.STATIC_ROOT, 'file://' + process.cwd() + '/').pathname : process.cwd();
 const rooms = new Map();
+const matchmakingQueue = new Map();
 const mime = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css; charset=utf-8', '.json':'application/json; charset=utf-8', '.svg':'image/svg+xml' };
 const code = () => randomBytes(3).toString('hex').toUpperCase();
 const id = () => randomBytes(9).toString('hex');
@@ -41,6 +42,42 @@ const server=http.createServer(async(req,res)=>{
       prune(room);if(room.players.size>=8)return send(res,409,{error:'This room is full. Try another team.'});
       const member=addPlayer(room,input,false);if(!member)return send(res,409,{error:'No positions left in this room.'});
       return send(res,200,member);
+    }
+    if(url.pathname==='/api/matchmaking/status'&&req.method==='GET'){
+      const ticketId=url.searchParams.get('ticket')||'';
+      const ticket=matchmakingQueue.get(ticketId);
+      if(!ticket){return send(res,200,{status:'idle'});}
+      if(Date.now()-ticket.seen>45000){matchmakingQueue.delete(ticketId);return send(res,200,{status:'expired'});}
+      ticket.seen=Date.now();
+      if(ticket.roomCode){const room=rooms.get(ticket.roomCode);if(room)return send(res,200,{status:'matched',code:ticket.roomCode});}
+      return send(res,200,{status:'searching'});
+    }
+    if(url.pathname==='/api/matchmaking/cancel'&&req.method==='POST'){
+      const input=await body(req);matchmakingQueue.delete(String(input.ticketId||''));
+      return send(res,200,{status:'cancelled'});
+    }
+    if(url.pathname==='/api/matchmaking'&&req.method==='POST'){
+      const input=await body(req),role=String(input.role||'FW').toUpperCase();
+      const now=Date.now();
+      for(const [ticketId,ticket] of matchmakingQueue)if(now-ticket.seen>45000||ticket.roomCode)matchmakingQueue.delete(ticketId);
+      const ticketId=id();
+      let opponent=null;
+      for(const [ticketKey,ticket] of matchmakingQueue){
+        if(!ticket.roomCode&&ticket.role!==role){opponent={ticketId:ticketKey,ticket};break;}
+      }
+      if(opponent){
+        let roomCode;do{roomCode=code();}while(rooms.has(roomCode));
+        const room={code:roomCode,players:new Map(),hostId:null,hostState:null,created:Date.now(),matched:true};
+        const host=addPlayer(room,{name:opponent.ticket.name,role:opponent.ticket.role},true);
+        const member=addPlayer(room,{name:input.name,role},false);
+        if(!host||!member){return send(res,409,{error:'Could not match players.'});}
+        rooms.set(roomCode,room);
+        opponent.ticket.roomCode=roomCode;
+        matchmakingQueue.set(ticketId,{name:String(input.name||'PLAYER').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'PLAYER',role,seen:now,roomCode});
+        return send(res,200,{ticketId,status:'matched',code:roomCode,playerId:member.playerId,host:false,team:member.team,slot:member.slot,role:member.role});
+      }
+      matchmakingQueue.set(ticketId,{name:String(input.name||'PLAYER').replace(/[^a-zA-Z0-9 _-]/g,'').trim().slice(0,14)||'PLAYER',role,seen:now,roomCode:null});
+      return send(res,200,{ticketId,status:'searching'});
     }
     const stateMatch=url.pathname.match(/^\/api\/room\/([A-Z0-9]+)$/i);
     if(stateMatch&&req.method==='GET'){

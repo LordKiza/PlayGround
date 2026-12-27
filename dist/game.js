@@ -25,6 +25,7 @@ const ui = {
 };
 let mode = 'offline', roomAction = 'create', selectedRole = 'FW', game = null, animationId = 0, lastTime = 0;
 let keys = new Set(), muted = false, audio = null, netPoll = null, netSend = 0, room = null, lastServerTick = 0;
+let matchmakingPoll = null, matchmakingTicket = null, matchmakingSearch = false;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const norm = (x, y) => { const m = Math.hypot(x, y) || 1; return { x: x / m, y: y / m }; };
@@ -40,7 +41,10 @@ for (const b of document.querySelectorAll('.room-action')) b.addEventListener('c
   roomAction = b.dataset.roomAction;
   document.querySelectorAll('.room-action').forEach(x => x.classList.toggle('selected', x === b));
   ui.joinRow.classList.toggle('hidden', roomAction !== 'join');
-  ui.roomHint.textContent = roomAction === 'join' ? 'Enter the 6-letter code your teammate shared.' : 'You\'ll get a room code to share with your team.';
+  $('#matchmaking-row').classList.toggle('hidden', roomAction !== 'matchmaking');
+  if (roomAction === 'join') ui.roomHint.textContent = 'Enter the 6-letter code your teammate shared.';
+  else if (roomAction === 'matchmaking') ui.roomHint.textContent = 'We’ll find a nearby player and place you into a balanced 5-v-5 room.';
+  else ui.roomHint.textContent = 'You\'ll get a room code to share with your team.';
 });
 for (const b of document.querySelectorAll('.position-card')) b.addEventListener('click', () => {
   selectedRole = b.dataset.position;
@@ -53,6 +57,8 @@ $('#sound-toggle').addEventListener('click', () => {
 ui.play.addEventListener('click', () => startGame());
 $('#join-room').addEventListener('click', () => startGame($('#room-code').value.trim().toUpperCase()));
 $('#room-code').addEventListener('keydown', e => { if (e.key === 'Enter') startGame($('#room-code').value.trim().toUpperCase()); });
+$('#find-match').addEventListener('click', findMatch);
+$('#cancel-match').addEventListener('click', cancelMatchmaking);
 $('#pause-button').addEventListener('click', togglePause);
 $('#resume-button').addEventListener('click', togglePause);
 $('#quit-button').addEventListener('click', leaveGame);
@@ -120,6 +126,51 @@ canvas.addEventListener('pointerdown', e => {
   }
 });
 
+async function findMatch() {
+  if (matchmakingSearch) return;
+  matchmakingSearch = true;
+  const button = $('#find-match'), cancel = $('#cancel-match');
+  button.disabled = true; button.classList.add('searching'); cancel.classList.remove('hidden');
+  button.innerHTML = 'SEARCHING <span>•••</span>'; ui.error.textContent = ''; ui.roomHint.textContent = 'Looking for an available opponent…';
+  try {
+    const name = ui.name.value.trim().toUpperCase() || 'PLAYER ONE';
+    const result = await api('/api/matchmaking', { method: 'POST', body: JSON.stringify({ name, role: selectedRole }) });
+    matchmakingTicket = result.ticketId;
+    if (result.status === 'matched') await enterMatchedRoom(result);
+    else { cancelMatchmakingPoll(); matchmakingPoll = setInterval(pollMatchmaking, 1000); pollMatchmaking(); }
+  } catch (err) { matchmakingSearch = false; button.disabled = false; button.classList.remove('searching'); cancel.classList.add('hidden'); button.innerHTML = 'FIND AN OPPONENT <span>→</span>'; ui.error.textContent = err.message || 'Could not enter matchmaking.'; }
+}
+function cancelMatchmakingPoll() { if (matchmakingPoll) clearInterval(matchmakingPoll); matchmakingPoll = null; }
+async function cancelMatchmaking() {
+  cancelMatchmakingPoll();
+  if (matchmakingTicket) await api('/api/matchmaking/cancel', { method: 'POST', body: JSON.stringify({ ticketId: matchmakingTicket }) }).catch(() => {});
+  matchmakingTicket = null; matchmakingSearch = false;
+  const button = $('#find-match'), cancel = $('#cancel-match');
+  button.disabled = false; button.classList.remove('searching'); cancel.classList.add('hidden');
+  button.innerHTML = 'FIND AN OPPONENT <span>→</span>'; ui.roomHint.textContent = 'We’ll find a nearby player and place you into a balanced 5-v-5 room.';
+}
+async function pollMatchmaking() {
+  if (!matchmakingTicket) return;
+  try {
+    const status = await api(`/api/matchmaking/status?ticket=${encodeURIComponent(matchmakingTicket)}`);
+    if (status.status === 'matched') await enterMatchedRoom(status);
+    else if (status.status === 'expired') cancelMatchmaking();
+  } catch { }
+}
+async function enterMatchedRoom(match) {
+  cancelMatchmakingPoll(); matchmakingSearch = false; matchmakingTicket = null;
+  await startGameFromMatch(match.code);
+}
+async function startGameFromMatch(code) {
+  const name = ui.name.value.trim().toUpperCase() || 'PLAYER ONE';
+  const result = await api('/api/join', { method: 'POST', body: JSON.stringify({ name, role: selectedRole, code }) });
+  room = result;
+  createMatch(name);
+  ui.welcome.classList.add('hidden'); ui.game.classList.remove('hidden');
+  ui.roomBanner.classList.remove('hidden'); ui.activeCode.textContent = room.code;
+  $('#online-badge').classList.remove('hidden'); $('#connection-label').textContent = 'ONLINE · MATCHED'; ui.matchStatus.textContent = 'ONLINE MATCH';
+  updatePlayerUI(); resizeCanvas(); window.addEventListener('resize', resizeCanvas); lastTime = performance.now(); cancelAnimationFrame(animationId); animationId = requestAnimationFrame(frame); startNetwork();
+}
 async function startGame(joinCode = '') {
   ui.error.textContent = ''; const name = ui.name.value.trim().toUpperCase() || 'PLAYER ONE';
   ui.play.disabled = true; ui.play.querySelector('span').textContent = mode === 'online' ? 'CONNECTING…' : 'KICKING OFF…';
@@ -313,7 +364,7 @@ function finishMatch(){
   $('#fulltime-score').textContent=`${game.score[0]} — ${game.score[1]}`;ui.end.classList.remove('hidden');
 }
 function togglePause(){if(!game||game.finished)return;game.paused=!game.paused;ui.pause.classList.toggle('hidden',!game.paused);}
-function leaveGame(){game.running=false;cancelAnimationFrame(animationId);stopNetwork();window.removeEventListener('resize',resizeCanvas);ui.game.classList.add('hidden');ui.welcome.classList.remove('hidden');room=null;game=null;$('#connection-label').textContent='READY FOR KICKOFF';}
+function leaveGame(){cancelMatchmaking();game.running=false;cancelAnimationFrame(animationId);stopNetwork();window.removeEventListener('resize',resizeCanvas);ui.game.classList.add('hidden');ui.welcome.classList.remove('hidden');room=null;game=null;$('#connection-label').textContent='READY FOR KICKOFF';}
 
 function startNetwork(){
   if(!room)return;
