@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101a1a">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%23121c18'/%3E%3Ctext x='7' y='30' font-size='30' fill='%23e9c779'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+  <title>Wildwood — A Voxel Survival Quest</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game-shell" aria-label="Wildwood voxel survival game">
+    <canvas id="world" aria-label="Game world"></canvas>
+    <div class="vignette"></div>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Wildwood home"><span class="brand-mark">✦</span><span>WILDWOOD</span></a>
+      <div class="run-meta"><span class="chapter">THE LOST FRONTIER</span><span class="divider"></span><span id="day-label">DAY 01</span></div>
+      <button id="sound-toggle" class="icon-btn" aria-label="Toggle sound">♫ <span>SOUND</span></button>
+    </header>
+    <section class="hud-left">
+      <div class="hero-card">
+        <div class="portrait"><span>✦</span><i></i></div>
+        <div class="hero-info"><div class="hero-name">THE WAYFARER <span id="level-label">LVL 01</span></div><div class="xp-track"><i id="xp-bar"></i></div><div class="xp-caption">EXPERIENCE <span id="xp-label">0 / 30</span></div></div>
+      </div>
+      <div class="vitals">
+        <div class="vital-row"><span class="vital-icon heart">♥</span><div class="vital-track"><i id="health-bar"></i></div><b id="health-label">100</b></div>
+        <div class="vital-row"><span class="vital-icon bolt">ϟ</span><div class="vital-track stamina"><i id="stamina-bar"></i></div><b id="stamina-label">100</b></div>
+      </div>
+      <div class="weather"><span class="weather-icon">☀</span><span><b id="weather-label">CLEAR SKIES</b><small id="time-label">MORNING · 08:00</small></span></div>
+    </section>
+    <section class="quest-card"><div class="quest-heading"><span class="quest-icon">✧</span> FIELD NOTES <span class="live-dot"></span></div><div id="quest-title" class="quest-title">A PLACE TO BEGIN</div><div id="quest-desc" class="quest-desc">Gather what you need. Make it to dawn.</div><div class="quest-progress"><i id="quest-progress"></i></div><div class="quest-foot"><span id="quest-count">0 / 5</span><span>SUPPLIES</span></div></section>
+    <section class="resource-strip" aria-label="Inventory">
+      <div class="resource"><span class="res-icon wood">▰</span><span id="wood-count">0</span><small>WOOD</small></div>
+      <div class="resource"><span class="res-icon stone">◆</span><span id="stone-count">0</span><small>STONE</small></div>
+      <div class="resource"><span class="res-icon berry">●</span><span id="berry-count">0</span><small>BERRIES</small></div>
+      <button id="potion-btn" class="resource craft"><span class="res-icon potion">✚</span><span id="potion-count">0</span><small>TONIC <em> C</em></small></button>
+    </section>
+    <div class="objective-pill"><span class="compass">⌖</span><span id="objective-text">FIND THE OLD CAMP</span><span class="objective-arrow">↗</span></div>
+    <div class="toast" id="toast" role="status"></div>
+    <div class="center-modal" id="modal">
+      <div class="modal-card"><div class="modal-kicker"><span>✦</span> A NEW TALE BEGINS <span>✦</span></div><h1>WILDWOOD</h1><p class="modal-sub">THE FRONTIER IS YOURS TO SURVIVE</p><div class="modal-line"></div><p class="modal-copy">A forgotten land. A restless night.<br>Gather, craft, and hold your ground until dawn.</p><button id="begin-btn" class="primary-btn">ENTER THE WILD <span>→</span></button><div class="control-hint">WASD / ARROWS TO MOVE <i>·</i> SPACE TO SWING <i>·</i> E TO GATHER</div></div>
+    </div>
+    <footer class="bottom-bar"><div class="control-legend"><span><kbd>W A S D</kbd> MOVE</span><span><kbd>SPACE</kbd> ATTACK</span><span><kbd>E</kbd> GATHER</span><span><kbd>C</kbd> CRAFT TONIC</span><span><kbd>F</kbd> EAT BERRY</span></div><div class="world-coords" id="coords">WILDS · 00, 00</div></footer>
+    <div class="mobile-controls"><button data-dir="up">▲</button><div><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div><button class="mobile-action" data-action="attack">⚔</button><button class="mobile-action gather" data-action="gather">E</button></div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
