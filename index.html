@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>COURTSIDE 24</title>
+  <style>
+    :root { --orange:#ff6a18; --lime:#c7ff3c; --ink:#071019; --paper:#f3efe6; }
+    * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { margin:0; overflow:hidden; background:#071019; font-family:Arial,Helvetica,sans-serif; color:white; }
+    #game { position:relative; width:100vw; height:100vh; min-height:560px; overflow:hidden; }
+    canvas { position:absolute; inset:0; width:100%; height:100%; }
+    .hud { position:absolute; z-index:5; inset:0; pointer-events:none; }
+    .top { position:absolute; top:18px; left:20px; right:20px; display:flex; align-items:flex-start; justify-content:space-between; }
+    .brand { display:flex; align-items:center; gap:9px; font-weight:900; letter-spacing:-1px; font-style:italic; font-size:15px; }
+    .brand-mark { width:31px;height:31px;border:2px solid white;border-radius:50%;position:relative; }
+    .brand-mark:before,.brand-mark:after{content:"";position:absolute;background:white}.brand-mark:before{width:2px;height:29px;left:13px;top:0}.brand-mark:after{height:2px;width:29px;left:-1px;top:13px}
+    .scorebox { position:absolute; left:50%; transform:translateX(-50%); top:-4px; display:flex; align-items:center; height:58px; background:rgba(4,10,15,.94); border:1px solid rgba(255,255,255,.12); box-shadow:0 8px 25px rgba(0,0,0,.25); }
+    .team { width:82px; text-align:center; }.team:first-child{border-right:1px solid rgba(255,255,255,.12)}
+    .team-name {font-size:8px;letter-spacing:1.8px;color:#aab2b7;margin:5px 0 2px}.team-score{font-size:26px;font-weight:900;line-height:1}.team-score.hot{color:var(--lime)}
+    .clock { width:66px;text-align:center;border-left:1px solid rgba(255,255,255,.12);border-right:1px solid rgba(255,255,255,.12);align-self:stretch;display:flex;flex-direction:column;justify-content:center}.clock strong{font-size:19px}.clock span{font-size:8px;color:#97a1a6;margin-top:3px}
+    .stats { display:flex;gap:15px;align-items:center}.stat{text-align:center}.stat b{display:block;font-size:13px}.stat span{font-size:8px;color:#9ca7ac;letter-spacing:1px}
+    .bottom { position:absolute; left:22px; right:22px; bottom:22px; display:flex; align-items:flex-end; justify-content:space-between; }
+    .player-card { display:flex;gap:10px;align-items:center;background:rgba(5,12,17,.86);border:1px solid rgba(255,255,255,.1);padding:7px 10px 7px 7px;backdrop-filter:blur(8px)}
+    .portrait{width:42px;height:42px;background:#242e34;border-radius:50%;overflow:hidden;position:relative}.portrait:before{content:"";position:absolute;width:20px;height:22px;background:#b36f42;border-radius:50% 50% 45% 45%;left:11px;top:7px}.portrait:after{content:"";position:absolute;width:35px;height:20px;background:#182a3b;border-radius:50% 50% 0 0;left:4px;bottom:-8px}
+    .player-meta b{display:block;font-size:13px}.player-meta span{font-size:8px;color:#9aa4a8;letter-spacing:1.2px}
+    .stamina { width:74px;height:4px;background:#26343b;margin-top:6px}.stamina i{display:block;height:100%;width:78%;background:var(--lime)}
+    .controls { pointer-events:auto; display:flex;gap:10px }.control{position:relative;width:68px;height:68px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(7,14,18,.7);color:white;font-weight:900;font-size:9px;letter-spacing:.8px;display:grid;place-items:center;box-shadow:inset 0 0 0 5px rgba(255,255,255,.025);cursor:pointer}.control:active{transform:scale(.94)}
+    .shoot { width:82px;height:82px;background:var(--orange);border:4px solid rgba(255,255,255,.22);font-size:11px}.shoot:before{content:"";position:absolute;width:54px;height:54px;border:1px solid rgba(255,255,255,.45);border-radius:50%}
+    .joystick { pointer-events:auto; position:absolute;left:22px;bottom:112px;width:88px;height:88px;border:1px solid rgba(255,255,255,.12);border-radius:50%;background:rgba(3,9,13,.25);display:none}.joystick i{position:absolute;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.55);left:24px;top:24px;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+    .shot-meter { position:absolute; left:50%; bottom:128px; transform:translateX(-50%); width:150px; height:7px; border-radius:10px;background:rgba(4,10,13,.8);border:1px solid rgba(255,255,255,.12);display:none}.shot-meter i{display:block;height:100%;width:0;background:var(--lime);border-radius:10px}
+    .shot-meter.on{display:block}
+    #toast {position:absolute;z-index:10;left:50%;top:118px;transform:translate(-50%,-12px);background:var(--lime);color:#071019;padding:9px 15px;font-weight:900;font-size:13px;letter-spacing:.5px;opacity:0;transition:.25s}.#toast.show {opacity:1;transform:translate(-50%,0)}
+    #start { position:absolute;z-index:20;inset:0;background:rgba(3,8,12,.72);display:flex;align-items:center;justify-content:center;backdrop-filter:blur(5px)}
+    .start-card{text-align:center}.start-card h1{font-size:clamp(42px,8vw,84px);line-height:.82;margin:0;font-style:italic;letter-spacing:-5px}.start-card h1 em{color:var(--orange);font-style:italic}.start-card p{font-size:10px;letter-spacing:4px;color:#b2bbbe;margin:24px 0}.play{pointer-events:auto;border:0;background:var(--lime);color:#071019;font-weight:900;padding:16px 29px;font-size:12px;letter-spacing:1px;cursor:pointer;clip-path:polygon(7px 0,100% 0,100% calc(100% - 7px),calc(100% - 7px) 100%,0 100%,0 7px)}
+    @media(max-width:700px){.top{top:10px;left:10px;right:10px}.brand{display:none}.stats{display:none}.scorebox{left:50%;top:0;height:50px}.team{width:66px}.clock{width:58px}.bottom{left:14px;right:14px;bottom:14px}.joystick{display:block}.player-card{margin-left:96px}.control{width:58px;height:58px}.shoot{width:72px;height:72px}.bottom .controls{gap:6px}.player-card{transform:scale(.9);transform-origin:left bottom}.shot-meter{bottom:105px}}
+  </style>
+</head>
+<body>
+<div id="game">
+  <canvas id="canvas"></canvas>
+  <div class="hud">
+    <div class="top">
+      <div class="brand"><div class="brand-mark"></div> COURTSIDE 24</div>
+      <div class="scorebox"><div class="team"><div class="team-name">HOM</div><div class="team-score" id="homeScore">68</div></div><div class="clock"><strong id="clock">2:14</strong><span>4TH&nbsp; 08:42</span></div><div class="team"><div class="team-name">AWAY</div><div class="team-score hot" id="awayScore">64</div></div></div>
+      <div class="stats"><div class="stat"><b>24.7</b><span>PPG</span></div><div class="stat"><b>7.2</b><span>RPG</span></div><div class="stat"><b>81%</b><span>FT</span></div></div>
+    </div>
+    <div class="joystick" id="stick"><i id="stickKnob"></i></div>
+    <div class="shot-meter" id="shotMeter"><i id="shotFill"></i></div>
+    <div class="bottom">
+      <div class="player-card"><div class="portrait"></div><div class="player-meta"><b>J. CARTER <small>#24</small></b><span>SG&nbsp;&nbsp; 92 OVR</span><div class="stamina"><i id="stamina"></i></div></div></div>
+      <div class="controls"><button class="control" id="passBtn">PASS</button><button class="control shoot" id="shootBtn">SHOOT</button></div>
+    </div>
+  </div>
+  <div id="toast">SWISH! +2</div>
+  <div id="start"><div class="start-card"><h1>COURTSIDE<br><em>24</em></h1><p>BLACKTOP SEASON</p><button class="play" id="playBtn">START GAME</button></div></div>
+</div>
+<script>
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');
+let W,H,DPR,last=0,started=false,clock=134,home=68,away=64;
+let player={x:.5,y:.72,vx:0,vy:0,ball:true,dribble:0},ball={x:0,y:0,t:0,active:false,tx:.5,ty:.22,from:null};
+let keys={},sticks=false,stickCenter={x:0,y:0};
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}
+addEventListener('resize',resize);resize();
+function court(){
+  const horizon=H*.16, floorH=H-horizon;
+  const g=ctx.createLinearGradient(0,horizon,0,H);g.addColorStop(0,'#d59a62');g.addColorStop(.55,'#c98a51');g.addColorStop(1,'#a96d3d');ctx.fillStyle=g;ctx.fillRect(0,horizon,W,floorH);
+  ctx.fillStyle='#090e11';ctx.fillRect(0,0,W,horizon);
+  // arena crowd and lights
+  ctx.fillStyle='#1a2428';ctx.fillRect(0,horizon-34,W,34);ctx.fillStyle='#d9bd84';for(let i=0;i<30;i++){let x=(i*73%W);ctx.fillRect(x,horizon-30+(i%3)*8,22,4)}
+  for(let i=0;i<12;i++){let x=(i*137+40)%W;ctx.fillStyle=i%2?'#5f6d73':'#c48b57';ctx.beginPath();ctx.arc(x,horizon-15,5,0,7);ctx.fill()}
+  // backboard from elevation
+  const cx=W*.5, bx=cx, by=horizon*.82;
+  ctx.fillStyle='#e9ece7';ctx.fillRect(bx-38,by-17,76,48);ctx.strokeStyle='#c8d1cd';ctx.lineWidth=2;ctx.strokeRect(bx-38,by-17,76,48);ctx.strokeStyle='#20292a';ctx.lineWidth=3;ctx.strokeRect(bx-17,by+4,34,22);ctx.beginPath();ctx.arc(bx,by+26,8,0,Math.PI*1.6);ctx.stroke();ctx.strokeStyle='#d85a36';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(bx-12,by+25);ctx.lineTo(bx+12,by+25);ctx.stroke();ctx.fillStyle='#20272a';ctx.fillRect(bx-3,by+31,6,82);ctx.fillStyle='#9e4c32';ctx.fillRect(bx-55,by+112,110,5);
+  // court geometry in perspective
+  ctx.strokeStyle='rgba(244,238,218,.78)';ctx.lineWidth=Math.max(2,W/600);ctx.beginPath();ctx.moveTo(W*.5,horizon*.82);ctx.lineTo(W*.5,H);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(W*.08,H);ctx.lineTo(W*.43,horizon*.82);ctx.moveTo(W*.92,H);ctx.lineTo(W*.57,horizon*.82);ctx.stroke();
+  ctx.beginPath();ctx.ellipse(cx,H*.73,W*.16,H*.09,0,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.ellipse(cx,H*.33,W*.13,H*.055,0,0,Math.PI*2);ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,H*.98,W*.34,Math.PI*1.05,Math.PI*1.95);ctx.stroke();
+  ctx.fillStyle='rgba(255,255,255,.035)';ctx.fillRect(0,horizon,W,4);
+}
+function shadow(x,y,r){ctx.fillStyle='rgba(15,18,16,.28)';ctx.beginPath();ctx.ellipse(x,y,r*1.15,r*.28,0,0,7);ctx.fill()}
+function person(x,y,scale,color,skin,number){
+  shadow(x,y+scale*18,scale*14);
+  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
+  ctx.fillStyle='rgba(30,38,38,.35)';ctx.beginPath();ctx.ellipse(0,18,13,3,0,0,7);ctx.fill();
+  ctx.strokeStyle='#1a2022';ctx.lineWidth=6;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-6,5);ctx.lineTo(-9,21);ctx.moveTo(6,5);ctx.lineTo(9,21);ctx.stroke();
+  ctx.strokeStyle=skin;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(-9,-2);ctx.lineTo(-16,-13);ctx.moveTo(9,-2);ctx.lineTo(16,-12);ctx.stroke();
+  ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(-10,-10);ctx.quadraticCurveTo(0,-17,10,-10);ctx.lineTo(13,7);ctx.quadraticCurveTo(0,11,-13,7);ctx.fill();
+  ctx.fillStyle=skin;ctx.beginPath();ctx.arc(0,-18,7,0,7);ctx.fill();
+  ctx.fillStyle='#171718';ctx.beginPath();ctx.arc(0,-21,7,Math.PI,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='bold 7px Arial';ctx.textAlign='center';ctx.fillText(number,0,1);ctx.restore();
+}
+function drawBall(x,y,r){ctx.fillStyle='#bd5429';ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.strokeStyle='#5b2e20';ctx.lineWidth=Math.max(1,r*.09);ctx.beginPath();ctx.moveTo(x-r,y);ctx.quadraticCurveTo(x,y-r*.15,x+r,y);ctx.moveTo(x,y-r);ctx.quadraticCurveTo(x-r*.12,y,x,y+r);ctx.stroke()}
+function render(){
+  court();const horizon=H*.16;
+  // defenders
+  person(W*.39,horizon+H*.38,.72,'#e9ece7','#8d4e32','7');person(W*.62,horizon+H*.43,.78,'#e9ece7','#a76a47','11');person(W*.30,horizon+H*.58,.9,'#e5e3d8','#71462f','3');person(W*.69,horizon+H*.61,.9,'#e5e3d8','#b97950','13');person(W*.55,horizon+H*.30,.58,'#e5e3d8','#74452f','21');
+  const px=W*player.x,py=horizon+(H-horizon)*player.y;player.dribble+=.12;
+  person(px,py,1.15,'#e8ece8','#b8754e','24');
+  if(player.ball&&!ball.active){let bx=px+(Math.sin(player.dribble)>.2?10:-10),by=py+18+Math.abs(Math.sin(player.dribble))*12;drawBall(bx,by,11)}
+  if(ball.active){ball.t+=.018;let t=Math.min(ball.t,1),x=ball.from.x+(W*.5-ball.from.x)*t,y=ball.from.y+(horizon*.82-ball.from.y)*t-Math.sin(t*Math.PI)*Math.min(H*.24,180);drawBall(x,y,10+Math.sin(t*Math.PI)*3);if(t>=1){ball.active=false;player.ball=true;score(true)}}
+}
+function score(swish){home+=2;document.getElementById('homeScore').textContent=home;let toast=document.getElementById('toast');toast.textContent=swish?'SWISH! +2':'BASKET! +2';toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),1000)}
+function update(){if(!started)return;let sp=.0045;if(keys.ArrowLeft||keys.a)player.vx-=sp;if(keys.ArrowRight||keys.d)player.vx+=sp;if(keys.ArrowUp||keys.w)player.vy-=sp;if(keys.ArrowDown||keys.s)player.vy+=sp;player.vx*=.88;player.vy*=.88;if(sticks){player.vx+=(sticks.dx||0)*.0035;player.vy+=(sticks.dy||0)*.0035}player.x=Math.max(.08,Math.min(.92,player.x+player.vx));player.y=Math.max(.18,Math.min(.91,player.y+player.vy));clock-=.016;if(clock<0)clock=720;document.getElementById('clock').textContent=Math.floor(clock/60)+':'+String(Math.floor(clock%60)).padStart(2,'0')}
+function loop(t){update();render();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key===' ')shoot()});addEventListener('keyup',e=>keys[e.key]=false);
+document.getElementById('playBtn').onclick=()=>{started=true;document.getElementById('start').style.display='none'};
+let shooting=false,charge=0;
+function shoot(){if(!started||ball.active||!player.ball)return;shooting=true;charge=0;let meter=document.getElementById('shotMeter');meter.classList.add('on');let iv=setInterval(()=>{charge=(charge+3)%101;document.getElementById('shotFill').style.width=charge+'%',0},16);setTimeout(()=>{clearInterval(iv);meter.classList.remove('on');document.getElementById('shotFill').style.width='0';let px=W*player.x,py=H*.16+(H-H*.16)*player.y;ball={x:px,y:py,t:0,active:true,tx:.5,ty:.22,from:{x:px,y:py}};player.ball=false;if(charge<35||charge>78)setTimeout(()=>{player.ball=true;let toast=document.getElementById('toast');toast.textContent='OFF RIM';toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),900)},850)},650)}
+document.getElementById('shootBtn').addEventListener('pointerdown',shoot);
+document.getElementById('passBtn').onclick=()=>{if(!started)return;let toast=document.getElementById('toast');toast.textContent='PASS COMPLETE';toast.classList.add('show');setTimeout(()=>toast.classList.remove('show'),900)};
+const stick=document.getElementById('stick'),knob=document.getElementById('stickKnob');stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);sticks={dx:0,dy:0};stickCenter={x:e.clientX,y:e.clientY};});stick.addEventListener('pointermove',e=>{if(!sticks)return;let dx=e.clientX-stickCenter.x,dy=e.clientY-stickCenter.y,dist=Math.hypot(dx,dy),m=28;if(dist>m){dx=dx/dist*m;dy=dy/dist*m}knob.style.transform=`translate(${dx}px,${dy}px)`;sticks.dx=dx;m=28;sticks.dy=dy});stick.addEventListener('pointerup',()=>{sticks=false;knob.style.transform='';});
+</script>
+</body>
+</html>
