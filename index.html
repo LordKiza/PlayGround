@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0c120d">
+  <title>Timberline — The Ridge Is Calling</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c120d'/%3E%3Cpath d='M32 54V30M32 30c-6-6-10-14-10-22m10 22c6-6 10-14 10-22M32 38c-9-2-16-8-20-16m20 16c9-2 16-8 20-16' fill='none' stroke='%23e7b56a' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.min.js" } }
+  </script>
+</head>
+<body>
+<div id="app">
+  <canvas id="game-canvas"></canvas>
+  <div id="vignette"></div>
+  <div id="damage-vignette"></div>
+  <div id="grain"></div>
+
+  <!-- ============================== MAIN MENU ============================== -->
+  <section id="menu" class="screen">
+    <div class="menu-shade"></div>
+    <header class="menu-top">
+      <div class="reserve-tag">
+        <svg viewBox="0 0 24 24" class="ico"><path d="M12 2 4 6v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6l-8-4Zm0 4.2 4.8 2.4v3.6c0 3.4-2 5.9-4.8 7-2.8-1.1-4.8-3.6-4.8-7V8.6L12 6.2Z" fill="currentColor"/></svg>
+        <div><b>TIMBERLINE RIDGE</b><span>WILDERNESS RESERVE · MONTANA</span></div>
+      </div>
+      <div class="menu-top-right">
+        <span class="pill">EXPEDITION 07</span>
+        <button id="menu-sound" class="icon-btn" aria-label="Toggle sound">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Zm-2.5-8.8v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6Z" fill="currentColor"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="menu-main">
+      <div class="eyebrow"><span class="rule"></span>OPEN-WORLD HUNTING EXPERIENCE</div>
+      <h1 class="game-title">TIMBER<span>LINE</span></h1>
+      <div class="title-row">
+        <span class="title-rule"></span>
+        <p class="title-sub">THE RIDGE IS CALLING</p>
+      </div>
+      <p class="menu-lede">Golden hour settles over the valley. Sixteen species roam these woods — from trophy mule deer and bull elk to grizzly, wolf, waterfowl and mountain lion. Read the wind. Steady your breath. Take the shot.</p>
+
+      <div class="loadout">
+        <div class="loadout-head"><span>CHOOSE YOUR LOADOUT</span><span class="loadout-note">Switch anytime with 1 – 4</span></div>
+        <div class="loadout-cards" id="loadout-cards"></div>
+      </div>
+
+      <div class="menu-actions">
+        <button id="btn-begin" class="btn-primary">
+          <span class="btn-shine"></span>
+          <span class="btn-label">BEGIN EXPEDITION</span>
+          <svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button id="btn-guide" class="btn-ghost">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M4 5.5C6.5 4 9.5 4 12 5.5 14.5 4 17.5 4 20 5.5V19c-2.5-1.5-5.5-1.5-8 0-2.5-1.5-5.5-1.5-8 0V5.5Zm8 0V19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+          FIELD GUIDE
+        </button>
+      </div>
+      <div class="menu-stats"><span><b>16</b> SPECIES</span><i></i><span><b>4</b> WEAPONS</span><i></i><span><b>1</b> WILDERNESS</span><i></i><span><b>∞</b> STORIES</span></div>
+    </div>
+
+    <div class="menu-vertical">46°52′N · 112°18′W</div>
+
+    <footer class="menu-foot">
+      <div class="wx"><span class="sun-dot"></span><b>GOLDEN HOUR</b><span>16:45</span><em></em><span>12°C</span><em></em><span>WIND SW 3.4 m/s</span><em></em><span>CLEAR SKIES</span></div>
+      <div class="menu-keys"><kbd>WASD</kbd> Move <kbd>RMB</kbd> Aim <kbd>LMB</kbd> Fire <kbd>Q</kbd> Call <kbd>C</kbd> Crouch <kbd>Tab</kbd> Journal</div>
+    </footer>
+  </section>
+
+  <!-- ============================== HUD ============================== -->
+  <section id="hud" class="hidden">
+    <div class="hud-tl glass">
+      <div class="loc-line">
+        <svg viewBox="0 0 24 24" width="15" height="15"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7Zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5Z" fill="currentColor"/></svg>
+        <b>TIMBERLINE RIDGE</b><span class="tag">RESERVE</span>
+      </div>
+      <div class="loc-sub"><span id="hud-period">GOLDEN HOUR</span><i></i><span id="hud-clock">16:45</span><i></i><span id="hud-temp">12°C</span><i></i><span id="hud-wind-text">WIND SW 3.4 m/s</span></div>
+    </div>
+
+    <div id="compass-wrap">
+      <div class="compass-glass"><canvas id="compass" width="680" height="76"></canvas></div>
+      <div class="compass-caret"></div>
+      <div id="wind-chip"><svg viewBox="0 0 24 24" width="13" height="13"><path d="M3 8h10a2.5 2.5 0 1 0-2.4-3.2M3 12h16a2.5 2.5 0 1 1-2.4 3.2M3 16h7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span id="wind-arrow">SW</span><b id="wind-speed">3.4</b> m/s</div>
+    </div>
+
+    <div class="hud-tr">
+      <div class="minimap glass">
+        <canvas id="minimap" width="360" height="360"></canvas>
+        <div class="minimap-inner-ring"></div>
+        <div class="minimap-n">N</div>
+        <div class="minimap-s">S</div>
+        <div class="minimap-e">E</div>
+        <div class="minimap-w">W</div>
+        <div class="minimap-camp" title="Base Camp">▲</div>
+        <div class="minimap-coords" id="minimap-coords">X 046 · Z 113</div>
+      </div>
+      <div class="objective glass" id="objective-card">
+        <div class="obj-head"><span>EXPEDITION QUOTA</span><span class="obj-count" id="quota-count">0 / 3</span></div>
+        <div id="objective-list"></div>
+        <div class="obj-foot"><span id="obj-foot-text">Complete all quotas to finish the expedition</span></div>
+      </div>
+    </div>
+
+    <div class="hud-bl">
+      <div class="vitals glass">
+        <div class="vital-row">
+          <div class="vital-ico heart"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 21s-7.5-4.7-9.6-9.2C.8 8.2 2.8 4.5 6.4 4.2c2-.2 3.9.9 5.6 3 1.7-2.1 3.6-3.2 5.6-3 3.6.3 5.6 4 4 7.6C19.5 16.3 12 21 12 21Z" fill="currentColor"/></svg></div>
+          <div class="vital-main"><div class="vital-label"><span>VITALITY</span><b id="health-num">100</b></div><div class="bar"><div id="health-bar" class="fill health" style="width:100%"></div></div></div>
+        </div>
+        <div class="vital-row">
+          <div class="vital-ico stam"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2Z" fill="currentColor"/></svg></div>
+          <div class="vital-main"><div class="vital-label"><span>STAMINA &amp; BREATH</span><b id="stamina-num">100</b></div><div class="bar"><div id="stamina-bar" class="fill stamina" style="width:100%"></div></div></div>
+        </div>
+        <div class="vital-chips">
+          <div class="chip" id="stance-chip"><svg viewBox="0 0 24 24" width="14" height="14"><circle cx="12" cy="5" r="2.4" fill="currentColor"/><path d="M12 8v6m0 0-3 6m3-6 3 6M7 11l5-1 5 1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="stance-text">STANDING</span></div>
+          <div class="chip noise" id="noise-chip"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 15v-6m4 9V6m4 13V5m4 11V8m4 4v0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span id="noise-text">QUIET</span><span class="noise-bars"><i></i><i></i><i></i></span></div>
+        </div>
+      </div>
+      <div class="hint-line" id="hint-line"><kbd>Tab</kbd> Journal <i></i> <kbd>Q</kbd> Game call <i></i> <kbd>H</kbd> Hunter sense</div>
+    </div>
+
+    <div class="hud-br">
+      <div class="weapon-card glass" id="weapon-card">
+        <div class="weapon-slots" id="weapon-slots"></div>
+        <div class="weapon-main">
+          <div class="weapon-top"><span class="weapon-type" id="weapon-type">BOLT-ACTION RIFLE</span><span class="weapon-zero" id="weapon-zero">ZERO 100 M</span></div>
+          <div class="weapon-name" id="weapon-name">RIDGELINE .308</div>
+          <div class="ammo-row">
+            <div class="ammo-big"><span id="ammo-mag">05</span><small>/</small><span id="ammo-reserve">25</span></div>
+            <div class="ammo-meta"><div class="rounds" id="rounds"></div><span id="ammo-name">.308 Win · 150 gr</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="reticle">
+      <span class="r-line top"></span><span class="r-line bottom"></span><span class="r-line left"></span><span class="r-line right"></span>
+      <span class="r-dot"></span>
+      <span class="r-hit"></span>
+    </div>
+    <div id="target-tag" class="hidden">
+      <div class="tt-name"><span id="tt-species">Mule Deer</span><span class="tt-sex" id="tt-sex">Buck</span></div>
+      <div class="tt-meta"><span id="tt-dist">86 m</span><i></i><span id="tt-cat">Big Game</span><i></i><span id="tt-weight">Est. 92 kg</span></div>
+      <div class="tt-hint" id="tt-hint">BROAD SIDE · VITAL ZONE</div>
+    </div>
+    <div id="prompt" class="hidden"><kbd>E</kbd><span id="prompt-text">Harvest</span></div>
+    <div id="toasts"></div>
+    <div id="tutorial" class="glass">
+      <div class="tut-head"><span>HUNTER'S PRIMER</span><button id="tut-close" aria-label="Dismiss">×</button></div>
+      <div class="tut-grid">
+        <div><kbd>W A S D</kbd><span>Move quietly</span></div>
+        <div><kbd>Shift</kbd><span>Sprint · steady breath while aiming</span></div>
+        <div><kbd>RMB</kbd><span>Aim / raise scope</span></div>
+        <div><kbd>LMB</kbd><span>Fire · hold &amp; release for bow</span></div>
+        <div><kbd>C</kbd> / <kbd>Z</kbd><span>Crouch / go prone</span></div>
+        <div><kbd>Q</kbd><span>Game call</span></div>
+        <div><kbd>R</kbd><span>Reload</span></div>
+        <div><kbd>1–4</kbd><span>Switch weapon</span></div>
+      </div>
+      <div class="tut-tip">Watch the wind ribbon: approach with the breeze in your face, stay low, and aim just behind the shoulder.</div>
+    </div>
+    <div id="predator-warning"><span class="pw-dot"></span><span id="pw-text">PREDATOR STALKING</span></div>
+    <div id="reload-indicator" class="hidden"><span>RELOADING</span><div class="bar"><div id="reload-fill"></div></div></div>
+    <div id="hold-breath-tag">STEADY</div>
+    <div id="weapon-switch" class="hidden"><span id="ws-slot">2</span><div><b id="ws-name">BRUIN .375</b><small id="ws-type">MAGNUM BOLT-ACTION</small></div></div>
+    <div id="wear-hint" class="hidden"></div>
+
+    <!-- Scope -->
+    <div id="scope-overlay">
+      <div class="scope-aperture">
+        <div class="scope-glass-tint"></div>
+        <svg class="scope-svg" viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice">
+          <defs>
+            <radialGradient id="scopeChroma" cx="50%" cy="50%" r="50%"><stop offset="80%" stop-color="#000" stop-opacity="0"/><stop offset="100%" stop-color="#000" stop-opacity="0.65"/></radialGradient>
+          </defs>
+          <!-- outer posts -->
+          <line x1="-50" y1="0" x2="-14" y2="0" stroke="#0b0d0b" stroke-width="1.5"/>
+          <line x1="14" y1="0" x2="50" y2="0" stroke="#0b0d0b" stroke-width="1.5"/>
+          <line x1="0" y1="-50" x2="0" y2="-16" stroke="#0b0d0b" stroke-width="1.5"/>
+          <line x1="0" y1="14" x2="0" y2="50" stroke="#0b0d0b" stroke-width="1.5"/>
+          <!-- fine duplex -->
+          <line x1="-14" y1="0" x2="-1.6" y2="0" stroke="#0b0d0b" stroke-width="0.32"/>
+          <line x1="1.6" y1="0" x2="14" y2="0" stroke="#0b0d0b" stroke-width="0.32"/>
+          <line x1="0" y1="-16" x2="0" y2="-1.6" stroke="#0b0d0b" stroke-width="0.32"/>
+          <line x1="0" y1="1.6" x2="0" y2="6.5" stroke="#0b0d0b" stroke-width="0.32"/>
+          <!-- holdover drops -->
+          <g stroke="#0b0d0b" stroke-width="0.32" fill="none">
+            <line x1="-2.6" y1="8.2" x2="2.6" y2="8.2"/><line x1="-1.8" y1="11.4" x2="1.8" y2="11.4"/>
+            <line x1="-1.1" y1="14.6" x2="1.1" y2="14.6"/><line x1="-0.6" y1="17.3" x2="0.6" y2="17.3"/>
+          </g>
+          <g fill="#0b0d0b" font-family="Barlow, sans-serif" font-size="1.5" font-weight="600">
+            <text x="3.3" y="8.9">2</text><text x="3.2" y="12.1">3</text><text x="3.1" y="15.3">4</text>
+          </g>
+          <!-- windage hash marks -->
+          <g stroke="#0b0d0b" stroke-width="0.28">
+            <line x1="-7" y1="-2" x2="-7" y2="2"/><line x1="7" y1="-2" x2="7" y2="2"/>
+            <line x1="-10.5" y1="-1.4" x2="-10.5" y2="1.4"/><line x1="10.5" y1="-1.4" x2="10.5" y2="1.4"/>
+          </g>
+          <circle cx="0" cy="0" r="0.48" fill="#c23a2a"/>
+          <rect x="-50" y="-50" width="100" height="100" fill="url(#scopeChroma)" opacity="0.7"/>
+        </svg>
+        <div class="scope-data-tl"><span>RANGE</span><b id="scope-range">086 M</b></div>
+        <div class="scope-data-tr"><span>WINDAGE</span><b id="scope-wind">0.2 MIL L</b></div>
+        <div class="scope-data-bl"><span>ZERO</span><b id="scope-zero">100 M</b></div>
+        <div class="scope-data-br"><span>DROP FACTOR</span><b id="scope-drop">0.4 MIL</b></div>
+      </div>
+    </div>
+    <div id="scope-edge"></div>
+
+    <!-- Touch controls -->
+    <div id="mobile-controls">
+      <div id="joystick"><div id="stick"></div><span class="joy-label">MOVE</span></div>
+      <div class="mobile-actions">
+        <button class="mbtn small" data-act="prone">PRONE</button>
+        <button class="mbtn small" data-act="crouch">CROUCH</button>
+        <button class="mbtn small" data-act="call">CALL</button>
+        <button class="mbtn small" data-act="reload">RELOAD</button>
+        <button class="mbtn aim" data-act="aim">AIM</button>
+        <button class="mbtn fire" data-act="fire">FIRE</button>
+      </div>
+      <button class="mbtn small menu-m" id="mobile-pause">MENU</button>
+    </div>
+  </section>
+
+  <!-- ============================== HARVEST MODAL ============================== -->
+  <div id="harvest-modal" class="modal-layer hidden">
+    <div class="harvest-card">
+      <button class="modal-x" id="harvest-x">×</button>
+      <div class="harvest-top">
+        <div class="harvest-seal"><svg viewBox="0 0 24 24" width="26" height="26"><path d="M12 2 4 6v6c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6l-8-4Zm-1 14-4-4 1.4-1.4L11 13.2l4.6-4.6L17 10l-6 6Z" fill="currentColor"/></svg></div>
+        <div><div class="harvest-eyebrow" id="harvest-eyebrow">CLEAN HARVEST</div><h2 id="harvest-title">Mule Deer Buck</h2><p id="harvest-sub">Trophy buck · 96 kg · Mule Deer</p></div>
+        <div class="harvest-score"><span>SCORE</span><b id="harvest-score">486</b><small id="harvest-points">+486 PTS</small></div>
+      </div>
+      <div class="harvest-heat"><span id="harvest-quote">“One shot, one clean kill. The mark of a true woodsman.”</span></div>
+      <div class="harvest-grid">
+        <div><span>SHOT PLACEMENT</span><b id="harvest-placement">Vital · Double lung</b></div>
+        <div><span>DISTANCE</span><b id="harvest-distance">142 m</b></div>
+        <div><span>WEAPON</span><b id="harvest-weapon">Ridgeline .308</b></div>
+        <div><span>WEIGHT</span><b id="harvest-weight">96 kg</b></div>
+      </div>
+      <div class="harvest-breakdown" id="harvest-breakdown"></div>
+      <div class="harvest-actions">
+        <button class="btn-primary" id="harvest-continue"><span class="btn-label">CONTINUE THE HUNT</span><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 12h13m-5-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== GUIDE MODAL ============================== -->
+  <div id="guide-modal" class="modal-layer hidden">
+    <div class="guide-card">
+      <button class="modal-x" id="guide-x">×</button>
+      <div class="guide-head">
+        <div><div class="eyebrow"><span class="rule"></span>HUNTER'S JOURNAL</div><h2>Field Guide</h2></div>
+        <div class="guide-tabs"><button class="active" data-tab="species">Species</button><button data-tab="ballistics">Ballistics</button><button data-tab="fieldcraft">Fieldcraft</button></div>
+      </div>
+      <div class="guide-body">
+        <div class="guide-pane active" id="pane-species"><div class="species-grid" id="species-grid"></div></div>
+        <div class="guide-pane" id="pane-ballistics"><div id="ballistics-content"></div></div>
+        <div class="guide-pane" id="pane-fieldcraft">
+          <div class="craft-grid">
+            <div class="craft-card"><span class="num">01</span><h4>Read the wind</h4><p>Your scent drifts downwind. The ribbon at the top of your HUD shows where yours is going — keep it pointed away from game. The scope windage note shows drift at your current aim distance.</p></div>
+            <div class="craft-card"><span class="num">02</span><h4>Stay low &amp; move slow</h4><p>Crouching or going prone cuts your silhouette and the noise you make. Stop moving to let an alert animal settle. Sprint only to close distance behind cover.</p></div>
+            <div class="craft-card"><span class="num">03</span><h4>Aim behind the shoulder</h4><p>The vital zone holds the heart and lungs, low in the chest just behind the front leg. A double-lung shot drops game quickly and humanely. Head and neck shots are instant but unforgiving.</p></div>
+            <div class="craft-card"><span class="num">04</span><h4>Call them in</h4><p>Press <kbd>Q</kbd> to send a game call. Curious deer, elk, pronghorn, fox, turkey and waterfowl may turn and approach. Calls do not work on predators — and a wounded animal will not come.</p></div>
+            <div class="craft-card"><span class="num">05</span><h4>Know your drop</h4><p>Bullets fall, arrows arc. Rifles are zeroed at 100 m; at longer range use the lower holds on the scope reticle. Arrows drop quickly past 30 m, so aim high. Head to the Ballistics tab for exact figures.</p></div>
+            <div class="craft-card"><span class="num">06</span><h4>Respect the predators</h4><p>Grizzly, wolf and cougar will stalk and charge if you get close or wound them. Keep your nerve, place a heavy round through the shoulder, and never let them pin you against water. Base camp is safe ground.</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== PAUSE ============================== -->
+  <div id="pause-modal" class="modal-layer hidden">
+    <div class="pause-card glass">
+      <div class="eyebrow"><span class="rule"></span>EXPEDITION PAUSED</div>
+      <h2>Catch your breath.</h2>
+      <div class="pause-actions">
+        <button class="btn-primary" id="pause-resume"><span class="btn-label">RESUME HUNT</span></button>
+        <button class="btn-ghost" id="pause-guide">FIELD GUIDE</button>
+        <button class="btn-ghost" id="pause-restart">RESTART EXPEDITION</button>
+        <button class="btn-ghost danger" id="pause-quit">RETURN TO TITLE</button>
+      </div>
+      <div class="pause-balance" id="pause-summary"></div>
+    </div>
+  </div>
+
+  <!-- ============================== EXPEDITION COMPLETE ============================== -->
+  <div id="complete-modal" class="modal-layer hidden">
+    <div class="complete-card">
+      <div class="complete-rays"></div>
+      <div class="eyebrow center"><span class="rule"></span>EXPEDITION 07 · COMPLETE<span class="rule"></span></div>
+      <h2>The ridge remembers.</h2>
+      <p>You filled every tag on the quota sheet. The fire's still warm back at camp — stay out as long as you like and keep hunting.</p>
+      <div class="complete-stats" id="complete-stats"></div>
+      <div class="complete-actions">
+        <button class="btn-primary" id="complete-continue"><span class="btn-label">KEEP HUNTING</span></button>
+        <button class="btn-ghost" id="complete-quit">RETURN TO TITLE</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="fade-layer"></div>
+  <div id="loader">
+    <div class="loader-inner">
+      <div class="loader-antler"><svg viewBox="0 0 64 64" width="52" height="52"><path d="M32 56V30M32 30c-6-6-10-14-10-22m10 22c6-6 10-14 10-22M32 38c-9-2-16-8-20-16m20 16c9-2 16-8 20-16M32 24c-3-5-4-10-3-16m3 16c3-5 4-10 3-16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></div>
+      <div class="loader-title">TIMBERLINE</div>
+      <div class="loader-sub">Waking the wilderness…</div>
+      <div class="loader-bar"><i></i></div>
+    </div>
+  </div>
+</div>
+<script type="module" src="js/game.js"></script>
+</body>
+</html>
