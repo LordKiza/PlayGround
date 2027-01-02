@@ -115,6 +115,8 @@ export class Animal {
   get displayName() { return `${this.def.name}`; }
   get sexName() { return this.male ? this.def.sexes[0] : this.def.sexes[1]; }
   get isPredator() { return !!this.def.predator; }
+  /** Only marked predators with attack data are allowed to stalk and attack. */
+  get isAggressive() { return this.isPredator && (this.def.aggression || 0) > 0.3 && !!this.def.attackRange; }
 
   /** 0 = hidden, 1 = baked far proxy, 2 = animated detailed model. */
   setLOD(lod) {
@@ -227,12 +229,11 @@ export class Animal {
     else this.detect = clamp(this.detect - (this.state === 'flee' || this.state === 'stalk' ? 0.015 : 0.075) * dt, 0, 1);
     if (this.dead || this.flying) return;
 
-    // Predator / dangerous game aggression
-    const aggro = def.aggression || 0;
-    if (aggro > 0 && this.habitat === 'land' && this.state !== 'stalk' && this.state !== 'flee' && ctx.playerHealth > 0 && !ctx.inCamp) {
-      const nightBoost = (this.isPredator && night > 0.45) ? 1.22 : 1;
+    // Only aggressive predators may stalk; all other species stay defensive.
+    if (this.isAggressive && this.habitat === 'land' && this.state !== 'stalk' && this.state !== 'flee' && ctx.playerHealth > 0 && !ctx.inCamp) {
+      const nightBoost = night > 0.45 ? 1.22 : 1;
       const ar = (def.aggroRadius || 0) * (this.wounded ? 1.3 : 1) * nightBoost;
-      const closeTrigger = this.isPredator ? ar * 0.42 : ar * 0.55;
+      const closeTrigger = ar * 0.42;
       if (dist < ar && (this.wounded || this.detect > 0.27 || dist < closeTrigger)) {
         this._startStalk(ctx);
         return;
@@ -259,8 +260,7 @@ export class Animal {
       if (this.playerDist < 38 || this.wounded || this.detect > 0.9) { this.flush(ctx); return; }
     }
     if (this.waterbird) { this.takeOff(ctx); return; }
-    const def = this.def;
-    if ((def.aggression || 0) > 0.3 && def.attackRange && this.playerDist < 44) { this._startStalk(ctx); return; }
+    if (this.isAggressive && this.playerDist < 44) { this._startStalk(ctx); return; }
     this.state = 'flee';
     this.fleeTimer = this.wounded ? 10 + this.rng() * 5 : 5 + this.rng() * 4.5;
     this.detect = 1;
@@ -268,7 +268,7 @@ export class Animal {
   }
 
   _startStalk(ctx) {
-    if (this.dead) return;
+    if (this.dead || !this.isAggressive) return;
     this.state = 'stalk'; this.stalkTimer = 18; this.detect = 1; this.speed = Math.max(this.speed, 1);
     this._call(ctx, 'threat');
   }
@@ -364,7 +364,7 @@ export class Animal {
     if (ctx) {
       const p = ctx.playerPos;
       this.playerDist = Math.hypot(p.x - this.root.position.x, p.z - this.root.position.z);
-      if ((this.def.aggression || 0) > 0.3 && this.def.attackRange && this.playerDist < 46) this._startStalk(ctx);
+      if (this.isAggressive && this.playerDist < 46) this._startStalk(ctx);
       else if (this.state !== 'stalk') this._startFlee(ctx);
     }
     return { dead: false, part, damage: dmg, mult, animal: this };
@@ -537,7 +537,7 @@ export class Animal {
         if (this.alertTimer > 2.6 && this.detect < this.alertThreshold * 0.72) {
           this.state = this.upland ? 'peck' : 'graze'; this.grazeTimer = 1.5 + rng() * 3; this.grazing = false; this.alertTimer = 0;
         }
-        if (this.alertTimer > 4.5) { this.alertTimer = 0; if (this.def.aggression > 0 && distP < (this.def.aggroRadius || 0)) this._startStalk(ctx); }
+        if (this.alertTimer > 4.5) { this.alertTimer = 0; if (this.isAggressive && distP < (this.def.aggroRadius || 0)) this._startStalk(ctx); }
         break;
       }
       case 'flee': {
@@ -560,7 +560,7 @@ export class Animal {
       }
       case 'stalk': {
         this.stalkTimer -= dt;
-        if (ctx.inCamp || distP > 62 || this.stalkTimer <= 0) {
+        if (!this.isAggressive || ctx.inCamp || distP > 62 || this.stalkTimer <= 0) {
           this.state = 'alert'; this.alertTimer = 0; this.detect = Math.min(this.detect, 0.5); break;
         }
         if (ctx.playerHealth <= 0) { this.state = 'wander'; this.target.set(r.x + Math.cos(this.yaw) * 8, r.z - 8); break; }

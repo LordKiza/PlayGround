@@ -30,11 +30,11 @@ export const SPECIES = {
   bison: {
     id: 'bison', name: 'American Bison', sci: 'Bison bison', category: 'Big Game', builder: 'quad', shape: 'bison',
     points: 560, health: 235, weights: [650, 1050], sight: 68, hearing: 64, smell: 80, walk: 1.15, run: 8.3, turn: 1.8, flighty: 0.42,
-    sexes: ['Bull', 'Cow'], maleAntlers: [0.9, 1.05], lure: false, homeRange: 32, aggression: 0.35, aggroRadius: 13, attackRange: 2.5, attackDamage: 26,
+    sexes: ['Bull', 'Cow'], maleAntlers: [0.9, 1.05], lure: false, homeRange: 32,
     colors: { main: '#3c2a1e', belly: '#4a3424', dark: '#261a12', leg: '#2d2018', rump: '#5d422c', nose: '#181310', hoof: '#1d1713', horn: '#4a4138' },
     dims: { legLen: 0.82, bodyL: 2.08, bodyH: 1.02, girthW: 0.96, legR: 0.125, neck: { rise: 0.06, forward: 0.3, r: 0.36 }, head: { l: 0.54, h: 0.38, w: 0.37 } },
-    desc: 'A shaggy prairie tank with a towering shoulder hump and a temper when cornered. The bulls thunder across the plain in autumn.',
-    hint: 'Aim for the heart low behind the shoulder. Give a wounded bull plenty of room.'
+    desc: 'A shaggy prairie tank with a towering shoulder hump. The bulls thunder across the plain in autumn, but the herd would rather flee than fight.',
+    hint: 'Aim for the heart low behind the shoulder. Bison are stoic and wary, yet they will not charge a hunter.'
   },
   bighorn: {
     id: 'bighorn', name: 'Bighorn Sheep', sci: 'Ovis canadensis', category: 'Big Game', builder: 'quad', shape: 'sheep',
@@ -57,11 +57,11 @@ export const SPECIES = {
   wildBoar: {
     id: 'wildBoar', name: 'Wild Boar', sci: 'Sus scrofa', category: 'Big Game', builder: 'quad', shape: 'boar',
     points: 290, health: 132, weights: [75, 165], sight: 62, hearing: 78, smell: 90, walk: 1.1, run: 9.2, turn: 3.1, flighty: 0.5,
-    sexes: ['Boar', 'Sow'], maleAntlers: [0.95, 1.15], lure: false, homeRange: 34, aggression: 0.42, aggroRadius: 14, attackRange: 2.2, attackDamage: 22,
+    sexes: ['Boar', 'Sow'], maleAntlers: [0.95, 1.15], lure: false, homeRange: 34,
     colors: { main: '#382c23', belly: '#4d3e32', dark: '#1f1813', leg: '#2b211b', rump: '#33271f', nose: '#5d443d', hoof: '#1b1612', antler: '#e4dac2' },
     dims: { legLen: 0.46, bodyL: 1.25, bodyH: 0.66, girthW: 0.6, legR: 0.082, neck: { rise: 0.02, forward: 0.26, r: 0.255 }, head: { l: 0.46, h: 0.32, w: 0.29 } },
     desc: 'A bristle-backed, sharp-tusked scrapper of the pine thickets. Boars root through the forest floor in noisy family groups.',
-    hint: 'Take a quartering shot to the shoulder. Wounded boars are quick to charge.'
+    hint: 'Take a quartering shot to the shoulder. Boars are wary and bolt for thick cover when spooked.'
   },
   brownBear: {
     id: 'brownBear', name: 'Grizzly Bear', sci: 'Ursus arctos horribilis', category: 'Predator', builder: 'quad', shape: 'bear',
