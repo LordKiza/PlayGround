@@ -115,7 +115,7 @@ let currentHarvest = null;
 
 // input
 const keys = new Set();
-const input = { aim: false, fire: false, joyX: 0, joyY: 0 };
+const input = { aim: false, fire: false, joyX: 0, joyY: 0, joySprint: false };
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _dir = new THREE.Vector3();
 const _origin = new THREE.Vector3(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
 const _euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -311,6 +311,14 @@ function updateWeaponUI() {
   }
   $('rounds').innerHTML = html;
   for (const el of $('weapon-slots').querySelectorAll('.wslot')) el.classList.toggle('active', el.dataset.wslot === currentWeapon);
+  const mName = $('m-ammo-name'), mMag = $('m-ammo-mag'), mRes = $('m-ammo-reserve'), mAmmo = $('mobile-ammo');
+  if (mName && mMag && mRes && mAmmo) {
+    mName.textContent = w.short;
+    mMag.textContent = pad2(a.mag);
+    mRes.textContent = pad2(a.reserve);
+    mAmmo.classList.toggle('empty', a.mag === 0);
+  }
+  syncTouchControls();
 }
 
 function applyWeapon(id) {
@@ -325,7 +333,7 @@ function switchWeapon(id) {
   if (id === currentWeapon) return;
   if (reloading) { reloading = false; reloadTimer = 0; }
   charging = false; drawCharge = 0; wasCharging = false;
-  aiming = false; input.aim = false;
+  aiming = false; input.aim = false; input.fire = false;
   cycleT = Math.max(cycleT, 0.28);
   applyWeapon(id);
   bloom = 0;
@@ -504,10 +512,32 @@ function onPointerLockChange() {
 
 function clearInput() {
   keys.clear();
-  input.aim = false; input.fire = false; input.joyX = 0; input.joyY = 0;
+  input.aim = false; input.fire = false; input.joyX = 0; input.joyY = 0; input.joySprint = false;
   aiming = false; charging = false; wasCharging = false; drawCharge = 0;
-  if (isTouch) $('stick') && ($('stick').style.transform = 'translate(0px, 0px)');
-  for (const b of document.querySelectorAll('.mbtn.down')) b.classList.remove('down');
+  const stick = $('stick'), joy = $('joystick'), label = document.querySelector('.joy-label');
+  if (stick) stick.style.transform = 'translate(0px, 0px)';
+  if (joy) joy.classList.remove('active', 'sprint');
+  if (label) label.textContent = 'MOVE';
+  for (const b of document.querySelectorAll('.mbtn.down, .mweapon.down')) b.classList.remove('down');
+  syncTouchControls();
+}
+
+/** Keep touch button highlights and ARIA state in sync with gameplay state. */
+function syncTouchControls() {
+  if (!isTouch) return;
+  for (const b of document.querySelectorAll('.mweapon')) {
+    const on = b.dataset.weapon === currentWeapon;
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  for (const b of document.querySelectorAll('.mbtn[data-act]')) {
+    const act = b.dataset.act;
+    if (!['crouch', 'prone', 'aim', 'sense'].includes(act)) continue;
+    const on = (act === 'crouch' && stance === 'crouch') || (act === 'prone' && stance === 'prone')
+      || (act === 'aim' && input.aim) || (act === 'sense' && senseOn);
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
 }
 
 function dismissTutorial() {
@@ -527,6 +557,7 @@ function onKeyDown(e) {
     switch (e.code) {
       case 'KeyC': toggleStance('crouch'); break;
       case 'KeyZ': toggleStance('prone'); break;
+      case 'KeyE': if (promptTarget) harvestAnimal(promptTarget); break;
       case 'KeyR': startReload(); break;
       case 'KeyQ': gameCall(); break;
       case 'KeyH': toggleSense(); break;
@@ -637,9 +668,7 @@ function bindEvents() {
   window.addEventListener('resize', onResize);
   window.addEventListener('keydown', onKeyDown);
   window.addEventListener('keyup', onKeyUp);
-  window.addEventListener('blur', () => {
-    keys.clear(); input.aim = false; input.fire = false;
-  });
+  window.addEventListener('blur', () => { clearInput(); });
   document.addEventListener('pointerlockchange', onPointerLockChange);
   window.addEventListener('mousemove', onMouseMove);
   window.addEventListener('mouseup', onWindowMouseUp);
@@ -686,6 +715,7 @@ function toggleStance(next) {
   else if (next === 'prone') stance = stance === 'prone' ? 'stand' : 'prone';
   $('stance-text').textContent = STANCE[stance].label;
   sound?.click('nock');
+  syncTouchControls();
 }
 
 function noiseRadiusNow() {
@@ -763,13 +793,14 @@ function updatePlayer(dt) {
   const mag = Math.hypot(fIn, sIn);
   if (mag > 1) { fIn /= mag; sIn /= mag; }
   const movingInput = mag > 0.08;
-  const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const shiftKey = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const sprintRequested = shiftKey || input.joySprint;
   const w = WEAPONS[currentWeapon];
 
   decisionSprint:
   {
     const canSprint = stamina > (sprinting ? 0.5 : 8);
-    sprinting = shift && !input.aim && stance === 'stand' && !reloading && fIn > 0.25 && !wading && !charging && canSprint;
+    sprinting = sprintRequested && !input.aim && stance === 'stand' && !reloading && fIn > 0.25 && !wading && !charging && canSprint;
     if (sprinting) break decisionSprint;
     sprinting = false;
   }
@@ -924,25 +955,39 @@ function setupTouch() {
   if (!isTouch) return;
 
   const stick = $('stick'), joy = $('joystick');
+  const joyLabel = joy?.querySelector('.joy-label');
   if (joy && stick) {
     let joyId = null, cx = 0, cy = 0, maxR = 40;
+    const setStick = (dx, dy) => { stick.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`; };
+    const setSprint = (on) => {
+      if (input.joySprint === on) return;
+      input.joySprint = on;
+      joy.classList.toggle('sprint', on);
+      if (joyLabel) joyLabel.textContent = on ? 'SPRINT' : 'MOVE';
+    };
     const resetJoy = () => {
-      joyId = null; input.joyX = 0; input.joyY = 0;
-      stick.style.transform = 'translate(0px, 0px)';
+      joyId = null; input.joyX = 0; input.joyY = 0; setSprint(false);
+      setStick(0, 0);
       joy.classList.remove('active');
     };
     const moveJoy = (e) => {
       if (e.pointerId !== joyId) return;
+      if (mode !== 'playing') { resetJoy(); return; }
       e.preventDefault();
       let dx = e.clientX - cx, dy = e.clientY - cy;
       const d = Math.hypot(dx, dy);
       if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
-      stick.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      setStick(dx, dy);
       input.joyX = dx / maxR; input.joyY = dy / maxR;
+      // Pushing the stick to the rim straight ahead sprints; lighter tilts walk.
+      setSprint(input.joyY < -0.82 && Math.abs(input.joyX) < 0.5);
     };
-    const endJoy = (e) => { if (joyId === null || (e.pointerId !== undefined && e.pointerId !== joyId)) return; resetJoy(); };
+    const endJoy = (e) => {
+      if (joyId === null || (e.pointerId !== undefined && e.pointerId !== joyId)) return;
+      resetJoy();
+    };
     joy.addEventListener('pointerdown', (e) => {
-      if (joyId !== null) return;
+      if (joyId !== null || mode !== 'playing') return;
       e.preventDefault();
       triggerSoundInit();
       const r = joy.getBoundingClientRect();
@@ -967,16 +1012,18 @@ function setupTouch() {
       try { btn.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
       btn.classList.add('down');
       if (act === 'fire') { input.fire = true; onPrimaryDown(); }
-      else if (act === 'aim') { input.aim = true; }
+      else if (act === 'aim') { input.aim = !input.aim; }
       else if (act === 'reload') startReload();
       else if (act === 'call') gameCall();
+      else if (act === 'sense') toggleSense();
       else if (act === 'crouch') toggleStance('crouch');
       else if (act === 'prone') toggleStance('prone');
+      syncTouchControls();
     };
     const up = () => {
       btn.classList.remove('down');
       if (act === 'fire') input.fire = false;
-      else if (act === 'aim') input.aim = false;
+      syncTouchControls();
     };
     btn.addEventListener('pointerdown', down);
     btn.addEventListener('pointerup', up);
@@ -985,14 +1032,46 @@ function setupTouch() {
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
   }
 
-  const pauseBtn = $('mobile-pause');
-  if (pauseBtn) pauseBtn.addEventListener('click', (e) => { e.preventDefault(); openPause(); });
+  // Weapon loadout dock
+  for (const btn of document.querySelectorAll('.mweapon')) {
+    const down = (e) => {
+      e.preventDefault(); e.stopPropagation();
+      triggerSoundInit();
+      if (mode !== 'playing') return;
+      btn.classList.add('down');
+      switchWeapon(btn.dataset.weapon);
+    };
+    const up = () => btn.classList.remove('down');
+    btn.addEventListener('pointerdown', down);
+    btn.addEventListener('pointerup', up);
+    btn.addEventListener('pointercancel', up);
+    btn.addEventListener('lostpointercapture', up);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
 
-  // drag anywhere on the scene to look around
+  const pauseBtn = $('mobile-pause');
+  if (pauseBtn) {
+    pauseBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (mode === 'playing') { triggerSoundInit(); openPause(); }
+    });
+    pauseBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  // On touch screens the harvest prompt is a direct tap target.
+  const prompt = $('prompt');
+  if (prompt) {
+    prompt.setAttribute('role', 'button');
+    prompt.setAttribute('tabindex', '0');
+    const key = prompt.querySelector('kbd'); if (key) key.textContent = 'TAP';
+  }
+
+  // Drag anywhere on the scene to look around (multi-touch friendly).
   const canvas = $('game-canvas');
   let lookId = null, lx = 0, ly = 0;
   canvas.addEventListener('pointerdown', (e) => {
-    if (e.pointerType !== 'touch' || mode !== 'playing' || lookId !== null) return;
+    if (mode !== 'playing' || lookId !== null) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
     e.preventDefault();
     triggerSoundInit();
     lookId = e.pointerId; lx = e.clientX; ly = e.clientY;
@@ -1000,11 +1079,12 @@ function setupTouch() {
   });
   canvas.addEventListener('pointermove', (e) => {
     if (e.pointerId !== lookId) return;
+    if (mode !== 'playing') { lookId = null; return; }
     e.preventDefault();
     const dx = e.clientX - lx, dy = e.clientY - ly;
     lx = e.clientX; ly = e.clientY;
     const zoomK = 0.45 + 0.55 * (camera.fov / 68);
-    const sens = 0.0052 * zoomK;
+    const sens = 0.006 * zoomK;
     yaw -= dx * sens;
     pitch = clamp(pitch - dy * sens, -1.42, 1.42);
     lookDX += dx * 0.0006; lookDY += dy * 0.0006;
@@ -1012,6 +1092,9 @@ function setupTouch() {
   const endLook = (e) => { if (e.pointerId === lookId) lookId = null; };
   canvas.addEventListener('pointerup', endLook);
   canvas.addEventListener('pointercancel', endLook);
+  canvas.addEventListener('lostpointercapture', endLook);
+
+  syncTouchControls();
 }
 
 function tryFireGun() {
@@ -1092,7 +1175,8 @@ function updateWeapons(dt) {
 
   aiming = input.aim && !reloading;
   const shift = keys.has('ShiftLeft') || keys.has('ShiftRight');
-  steadying = aiming && shift && stamina > 0.5 && !wading && cycleT <= 0.05;
+  const steadyInput = shift || (isTouch && input.aim);
+  steadying = aiming && steadyInput && stamina > 0.5 && !wading && cycleT <= 0.05;
   aimBlend = damp(aimBlend, aiming ? 1 : 0, 9, dt);
 
   if (reloading) {
@@ -1188,6 +1272,7 @@ function toggleSense() {
   senseTimer = 0;
   if (!senseOn) { const layer = $('sense-layer'); if (layer) layer.innerHTML = ''; }
   toast(senseOn ? 'Hunter sense on — game within 110 m is marked' : 'Hunter sense off', senseOn ? 'gold' : '', 1600);
+  syncTouchControls();
 }
 
 function gameCall() {
@@ -1836,6 +1921,7 @@ window.__timberline = {
       records: Object.keys(records), weather: weather?.mode, night: env?.state?.night, scentRisk: $('wind-chip')?.classList.contains('scent-warn'),
       fps: Math.round(fpsEstimate), drawCalls: renderer?.info.render.calls, triangles: renderer?.info.render.triangles,
       senseOn, tutorialDismissed, colliders: colliders.length, frames: frameCount, elapsed, quality: qualityName,
+      input: { ...input },
     };
   },
   get animals() { return animals; },
