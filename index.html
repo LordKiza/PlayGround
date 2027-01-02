@@ -68,6 +68,7 @@
     <footer class="menu-foot">
       <div class="wx"><span class="sun-dot"></span><b>GOLDEN HOUR</b><span>16:45</span><em></em><span>12°C</span><em></em><span>WIND SW 3.4 m/s</span><em></em><span>CLEAR SKIES</span></div>
       <div class="menu-keys"><kbd>WASD</kbd> Move <kbd>RMB</kbd> Aim <kbd>LMB</kbd> Fire <kbd>Q</kbd> Call <kbd>C</kbd> Crouch <kbd>Tab</kbd> Journal</div>
+      <div class="menu-touch-hint"><b>TOUCH CONTROLS</b> · LEFT STICK MOVE · SWIPE TO LOOK · RIGHT BUTTONS AIM &amp; FIRE</div>
     </footer>
   </section>
 
@@ -151,7 +152,7 @@
     <div id="toasts"></div>
     <div id="tutorial" class="glass">
       <div class="tut-head"><span>HUNTER'S PRIMER</span><button id="tut-close" aria-label="Dismiss">×</button></div>
-      <div class="tut-grid">
+      <div class="tut-grid desktop-only">
         <div><kbd>W A S D</kbd><span>Move quietly</span></div>
         <div><kbd>Shift</kbd><span>Sprint · steady breath while aiming</span></div>
         <div><kbd>RMB</kbd><span>Aim / raise scope</span></div>
@@ -161,7 +162,18 @@
         <div><kbd>R</kbd><span>Reload</span></div>
         <div><kbd>1–4</kbd><span>Switch weapon</span></div>
       </div>
-      <div class="tut-tip">Watch the wind ribbon: approach with the breeze in your face, stay low, and aim just behind the shoulder.</div>
+      <div class="tut-grid touch-primer">
+        <div><kbd>STICK</kbd><span>Move · push full to sprint</span></div>
+        <div><kbd>SWIPE</kbd><span>Drag the scene to look</span></div>
+        <div><kbd>AIM</kbd><span>Tap to aim or steady</span></div>
+        <div><kbd>FIRE</kbd><span>Tap · hold &amp; release for bow</span></div>
+        <div><kbd>CROUCH</kbd><span>Crouch · PRONE to lie flat</span></div>
+        <div><kbd>RELOAD</kbd><span>Reload your weapon</span></div>
+        <div><kbd>1–4</kbd><span>Tap a slot to switch</span></div>
+        <div><kbd>CALL</kbd><span>Call game · SENSE marks nearby</span></div>
+      </div>
+      <div class="tut-tip tut-tip-desktop">Watch the wind ribbon: approach with the breeze in your face, stay low, and aim just behind the shoulder.</div>
+      <div class="tut-tip tut-tip-touch">Swipe the scene to look around. Push the stick all the way forward to sprint, tap AIM to steady your scope, and tap the glowing harvest prompt to claim game.</div>
     </div>
     <div id="predator-warning"><span class="pw-dot"></span><span id="pw-text">PREDATOR STALKING</span></div>
     <div id="reload-indicator" class="hidden"><span>RELOADING</span><div class="bar"><div id="reload-fill"></div></div></div>
@@ -212,17 +224,27 @@
     <div id="scope-edge"></div>
 
     <!-- Touch controls -->
-    <div id="mobile-controls">
-      <div id="joystick"><div id="stick"></div><span class="joy-label">MOVE</span></div>
+    <div id="mobile-controls" aria-label="Touch controls">
+      <div id="joystick" aria-label="Movement joystick"><div id="stick"></div><span class="joy-label">MOVE</span></div>
       <div class="mobile-actions">
-        <button class="mbtn small" data-act="prone">PRONE</button>
-        <button class="mbtn small" data-act="crouch">CROUCH</button>
-        <button class="mbtn small" data-act="call">CALL</button>
-        <button class="mbtn small" data-act="reload">RELOAD</button>
-        <button class="mbtn aim" data-act="aim">AIM</button>
-        <button class="mbtn fire" data-act="fire">FIRE</button>
+        <button class="mbtn small" data-act="prone" aria-label="Toggle prone">PRONE</button>
+        <button class="mbtn small" data-act="crouch" aria-label="Toggle crouch">CROUCH</button>
+        <button class="mbtn small" data-act="call" aria-label="Game call">CALL</button>
+        <button class="mbtn small" data-act="reload" aria-label="Reload weapon">RELOAD</button>
+        <button class="mbtn small" data-act="sense" aria-label="Toggle hunter sense">SENSE</button>
+        <button class="mbtn aim" data-act="aim" aria-label="Toggle aim">AIM</button>
+        <button class="mbtn fire" data-act="fire" aria-label="Fire">FIRE</button>
       </div>
-      <button class="mbtn small menu-m" id="mobile-pause">MENU</button>
+      <div id="mobile-loadout">
+        <div id="mobile-ammo"><span id="m-ammo-name">RIDGELINE .308</span><b><span id="m-ammo-mag">05</span><i>/</i><span id="m-ammo-reserve">25</span></b></div>
+        <div id="mobile-weapons" role="group" aria-label="Switch weapon">
+          <button class="mweapon" data-weapon="ridgeline" aria-label="Ridgeline .308 rifle"><i>1</i><span>.308</span></button>
+          <button class="mweapon" data-weapon="bruin" aria-label="Bruin .375 magnum"><i>2</i><span>.375</span></button>
+          <button class="mweapon" data-weapon="whisper" aria-label="Whisper recurve bow"><i>3</i><span>BOW</span></button>
+          <button class="mweapon" data-weapon="marshland" aria-label="Marshland 12 gauge shotgun"><i>4</i><span>12G</span></button>
+        </div>
+      </div>
+      <button class="mbtn small" id="mobile-pause" aria-label="Pause menu">MENU</button>
     </div>
   </section>
 
